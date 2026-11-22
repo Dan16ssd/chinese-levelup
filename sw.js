@@ -1,6 +1,6 @@
 /* Offline support: app shell is cached on install; audio + fonts are cached as they are used
    (or ahead of time via "download level audio" in the app). Bump VERSION on every release. */
-const VERSION = 'clu-2026-11-21c';
+const VERSION = 'clu-2026-11-22a';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/pinyin-data.js', 'js/grammar-data.js', 'js/app.js',
   'js/data/hsk1.js', 'js/data/hsk2.js', 'js/data/hsk3.js', 'js/data/hsk4.js', 'js/data/hsk5.js', 'js/data/hsk6.js', 'js/data/extra.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];

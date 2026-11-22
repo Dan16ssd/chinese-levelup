@@ -223,3 +223,5 @@ textarea{background:var(--surface);color:var(--ink);border:1px solid var(--line)
 .maker .opt.sl.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--surface))}
 .made{text-align:center;padding:12px;border-radius:12px;background:var(--surface2);margin:10px 0}
 .madezh{font-size:24px}
+
+.opt .optsay{margin-left:auto;padding:6px 10px;border-radius:10px;background:var(--surface2);font-size:18px;line-height:1;cursor:pointer}

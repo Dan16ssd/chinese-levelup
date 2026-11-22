@@ -288,7 +288,7 @@ function buildQ(it, type) {
   let prompt = '', key = 'lo', ask = '', audio = false, optClass = '';
   switch (type) {
     case 'read':
-      ask = 'ຄຳນີ້ໝາຍຄວາມວ່າແນວໃດ?';
+      ask = 'ຄຳນີ້ໝາຍຄວາມວ່າແນວໃດ?'; audio = true;
       prompt = `<div class="big ${it.kind === 's' ? 'sent' : ''}">${esc(it.zh)}</div>`; break;
     case 'listen':
       ask = 'ຟັງແລ້ວເລືອກຄວາມໝາຍທີ່ຖືກ'; audio = true; break;
@@ -305,7 +305,8 @@ function buildQ(it, type) {
   let wrong = type === 'tone' ? C.toneVariants(it.py).slice(0, 3) : distract(it, key, 3);
   if (wrong.length < 3) wrong = wrong.concat(distract(it, key, 3 - wrong.length).filter(x => !wrong.includes(x)));
   const opts = shuffle([{ label: it[key], ok: true }, ...wrong.map(w => ({ label: w, ok: false }))]);
-  return { prompt, ask, opts, audio, optClass: type === 'tone' ? '' : optClass, sentence: it.kind === 's' && optClass === 'zh' };
+  // Lao → Chinese must not play the answer up front, so each Chinese option gets its own 🔊
+  return { prompt, ask, opts, audio, speakOpts: type === 'lao2zh', optClass: type === 'tone' ? '' : optClass, sentence: it.kind === 's' && optClass === 'zh' };
 }
 
 const revealHTML = it => `
@@ -323,7 +324,7 @@ function renderChoices(box, q, opts) {
   box.innerHTML = `
     <div class="card prompt"><div class="ask">${q.ask}</div>${q.prompt}</div>
     <div class="opts">
-      ${q.opts.map((o, i) => `<button class="opt ${q.optClass || ''}" data-i="${i}" ${q.sentence ? 'style="font-size:19px"' : ''}><span class="k">${i + 1}</span><span>${esc(o.label)}</span></button>`).join('')}
+      ${q.opts.map((o, i) => `<button class="opt ${q.optClass || ''}" data-i="${i}" ${q.sentence ? 'style="font-size:19px"' : ''}><span class="k">${i + 1}</span><span>${esc(o.label)}</span>${q.speakOpts ? `<span class="optsay" role="button" aria-label="ຟັງ" data-say="${esc(o.label)}">🔊</span>` : ''}</button>`).join('')}
       ${opts.allowSkip ? `<button class="btn" data-skip>🤷 ບໍ່ຮູ້ / ຂ້າມ</button>` : ''}
     </div>
     <div class="fb"></div>`;
@@ -339,7 +340,7 @@ function renderChoices(box, q, opts) {
   };
   const onKey = e => { if (!document.body.contains(box)) return document.removeEventListener('keydown', onKey); const n = +e.key; if (n >= 1 && n <= q.opts.length) answer(n - 1); };
   document.addEventListener('keydown', onKey);
-  $$('.opt', box).forEach(b => b.addEventListener('click', () => answer(+b.dataset.i)));
+  $$('.opt', box).forEach(b => b.addEventListener('click', e => { if (!e.target.closest('[data-say]')) answer(+b.dataset.i); }));
   const sk = $('[data-skip]', box); if (sk) sk.addEventListener('click', () => answer(-1));
 }
 function renderMC(box, it, type, opts) {
@@ -410,14 +411,14 @@ function renderBuild(box, it, opts) {
   box.innerHTML = `
     <div class="card prompt">
       <div class="ask">${listen ? 'ຟັງແລ້ວລຽງຄຳໃຫ້ເປັນປະໂຫຍກ' : 'ລຽງຄຳໃຫ້ເປັນປະໂຫຍກພາສາຈີນ'}</div>
-      ${listen ? playBig(it.zh) : `<div class="lo-big">${esc(it.lo)}</div>`}
+      ${listen ? '' : `<div class="lo-big">${esc(it.lo)}</div>`}${playBig(it.zh)}
       ${opts.hint ? `<div class="pill" style="margin-top:8px">${esc(opts.hint)}</div>` : ''}
     </div>
     <div class="answer" data-ans aria-label="ຄຳຕອບ"><span class="muted small" data-ph>ແຕະຄຳຂ້າງລຸ່ມຕາມລຳດັບ</span></div>
     <div class="tiles" data-pool>${order.map(i => `<button class="tilew" data-t="${i}">${esc(it.tiles[i])}</button>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn" data-clear>↺ ລ້າງ</button><button class="btn primary" data-check disabled style="flex:1">ກວດຄຳຕອບ</button></div>
     <div class="fb"></div>`;
-  if (listen) say(it.zh);
+  say(it.zh);
   const ans = $('[data-ans]', box), pool = $('[data-pool]', box), check = $('[data-check]', box);
   const picked = [];
   const sync = () => { check.disabled = picked.length !== it.tiles.length; $('[data-ph]', box) && ($('[data-ph]', box).hidden = picked.length > 0); };
@@ -840,7 +841,7 @@ function grammarPractice(i, host) {
       wrongs.add = (orig => function (v) { return v === alsoRight || v === right ? this : orig.call(this, v); })(wrongs.add);
       const lao = G.laoOrderChunks(r, sel); if (lao) wrongs.add(lao.join(''));
       for (let t = 0; t < 30 && wrongs.size < 3; t++) { const p = shuffle(it.tiles).join(''); if (p !== right) wrongs.add(p); }
-      const q = { ask: 'ປະໂຫຍກໃດຖືກລຳດັບ?', prompt: `<div class="lo-big">${esc(out.lo)}</div>`, optClass: 'zh',
+      const q = { ask: 'ປະໂຫຍກໃດຖືກລຳດັບ?', prompt: `<div class="lo-big">${esc(out.lo)}</div>${playBig(out.zh)}`, autoplay: out.zh, optClass: 'zh',
         opts: shuffle([{ label: right + r.frame.end, ok: true }, ...[...wrongs].slice(0, 3).map(w => ({ label: w + r.frame.end, ok: false }))]) };
       renderChoices(box, q, { onDone: done });
     } else {
@@ -958,11 +959,9 @@ function runExam(l) {
     // dialogue: listening (dialog) or reading (passage)
     const d = q.d, isP = d.type === 'passage';
     $('#ctx').innerHTML = `<div class="card"><div class="small muted">${isP ? '📰 ອ່ານບົດຄວາມ' : '🎧 ຟັງບົດສົນທະນາ (ຟັງໄດ້ຫຼາຍເທື່ອ)'}</div>
-      ${isP ? d.lines.map(x => `<p class="zh" style="font-size:19px;margin:6px 0">${esc(x.zh)}</p>`).join('') : `<button class="btn primary" data-play>▶️ ຟັງ</button>`}</div>`;
-    if (!isP) {
-      const play = async () => { for (const x of d.lines) { if (!document.body.contains(box)) break; await say(x.zh); await new Promise(r => setTimeout(r, 300)); } };
-      $('[data-play]').addEventListener('click', play);
-    }
+      ${isP ? d.lines.map(x => `<p class="zh" style="font-size:19px;margin:6px 0">${esc(x.zh)}</p>`).join('') : ''}<button class="btn primary" data-play>▶️ ຟັງ</button></div>`;
+    const play = async () => { for (const x of d.lines) { if (!document.body.contains(box)) break; await say(x.zh); await new Promise(r => setTimeout(r, 300)); } };
+    $('[data-play]').addEventListener('click', play);
     renderChoices(box, dialogQ(d, q.q), { allowSkip: true, onDone: ok => done(ok) });
   };
   show();
