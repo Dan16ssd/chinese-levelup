@@ -118,3 +118,17 @@ test('typing: almost all sentences can be typed chunk by chunk', () => {
   }
   assert.ok(ok / n > 0.97, `${ok}/${n}`);
 });
+
+test('every tappable word tile has its own recording', () => {
+  const main = new Set(fs.readFileSync(path.join(ROOT, 'audio/texts.tsv'), 'utf8').trim().split('\n').map(r => r.split('\t')[1]));
+  const dict = new Set(); for (let l = 1; l <= 6; l++) C.parseItems(HSK_RAW[l].w, l, 'w').forEach(it => dict.add(it.zh));
+  const has = w => dict.has(w);
+  let n = 0;
+  const chk = zh => (C.learnTiles(zh, has) || []).forEach(t => { n++; assert.ok(main.has(t), 'no audio for tile ' + t + ' in ' + zh); });
+  for (let l = 1; l <= 6; l++) {
+    C.parseItems(HSK_RAW[l].s, l, 's').forEach(it => chk(it.zh));
+    DIALOGUES[l].forEach(d => d.lines.forEach(x => chk(x.zh)));
+    (window.BUSINESS[l] || []).forEach(d => d.lines.forEach(x => chk(x.zh)));
+  }
+  assert.ok(n > 1000, 'tiles checked: ' + n);
+});

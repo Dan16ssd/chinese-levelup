@@ -417,39 +417,45 @@ function renderSpeak(box, it, onDone) {
 
 /* Sentence builder: tap word tiles in order. onDone(ok, fb) */
 function renderBuild(box, it, opts) {
-  const order = (() => { let s; for (let k = 0; k < 6; k++) { s = shuffle(it.tiles.map((t, i) => i)); if (s.some((v, i) => v !== i)) break; } return s; })();
+  const extra = opts.extra || [], all = [...it.tiles, ...extra];
+  const pys = [...tilePinyin(it.zh, it.py, it.tiles), ...extra.map(dictPy)];
+  const order = (() => { let s; for (let k = 0; k < 6; k++) { s = shuffle(all.map((t, i) => i)); if (s.some((v, i) => v !== i)) break; } return s; })();
   const listen = !!opts.listen;
   box.innerHTML = `
     <div class="card prompt">
       <div class="ask">${listen ? 'ຟັງແລ້ວລຽງຄຳໃຫ້ເປັນປະໂຫຍກ' : 'ລຽງຄຳໃຫ້ເປັນປະໂຫຍກພາສາຈີນ'}</div>
-      ${listen ? '' : `<div class="lo-big">${esc(it.lo)}</div>`}${playBig(it.zh)}
+      ${listen ? '' : `<div class="lo-big">${esc(it.lo)}</div>`}${playBig(it.zh, opts.voice)}
       ${opts.hint ? `<div class="pill" style="margin-top:8px">${esc(opts.hint)}</div>` : ''}
     </div>
-    <div class="answer" data-ans aria-label="ຄຳຕອບ"><span class="muted small" data-ph>ແຕະຄຳຂ້າງລຸ່ມຕາມລຳດັບ</span></div>
-    <div class="tiles" data-pool>${order.map(i => `<button class="tilew" data-t="${i}">${esc(it.tiles[i])}</button>`).join('')}</div>
+    <div class="answer" data-ans aria-label="ຄຳຕອບ"><span class="muted small" data-ph>ແຕະຄຳຂ້າງລຸ່ມຕາມລຳດັບ — ແຕ່ລະຄຳມີສຽງ 🔊</span></div>
+    <div class="tiles" data-pool>${order.map(i => `<button class="tilew" data-t="${i}">${tileHTML(all[i], pys[i])}</button>`).join('')}</div>
+    ${extra.length ? '<div class="small muted" style="margin-top:6px">⚠️ ມີຄຳເກີນ — ບໍ່ຕ້ອງໃຊ້ທຸກຄຳ</div>' : ''}
     <div class="row" style="margin-top:12px"><button class="btn" data-clear>↺ ລ້າງ</button><button class="btn primary" data-check disabled style="flex:1">ກວດຄຳຕອບ</button></div>
-    <div class="fb"></div>`;
-  say(it.zh);
+    <div data-brk></div><div class="fb"></div>`;
+  say(it.zh, false, opts.voice);
   const ans = $('[data-ans]', box), pool = $('[data-pool]', box), check = $('[data-check]', box);
   const picked = [];
-  const sync = () => { check.disabled = picked.length !== it.tiles.length; $('[data-ph]', box) && ($('[data-ph]', box).hidden = picked.length > 0); };
+  const speakTile = i => say(C.hanOnly(all[i]) || all[i]);
+  const sync = () => { check.disabled = extra.length ? !picked.length : picked.length !== it.tiles.length; $('[data-ph]', box) && ($('[data-ph]', box).hidden = picked.length > 0); };
   pool.addEventListener('click', e => {
     const b = e.target.closest('.tilew'); if (!b || b.disabled) return;
-    b.disabled = true; picked.push(+b.dataset.t);
-    const a = document.createElement('button'); a.className = 'tilew in'; a.textContent = it.tiles[+b.dataset.t]; a.dataset.t = b.dataset.t;
+    b.disabled = true; picked.push(+b.dataset.t); speakTile(+b.dataset.t);
+    const a = document.createElement('button'); a.className = 'tilew in'; a.innerHTML = tileHTML(all[+b.dataset.t], pys[+b.dataset.t]); a.dataset.t = b.dataset.t;
     ans.appendChild(a); sync();
   });
   ans.addEventListener('click', e => {
-    const a = e.target.closest('.tilew'); if (!a || box.dataset.done) return;
+    const a = e.target.closest('.tilew'); if (!a) return;
+    if (box.dataset.done) return speakTile(+a.dataset.t);
     picked.splice(picked.indexOf(+a.dataset.t), 1); a.remove();
     $(`[data-pool] [data-t="${a.dataset.t}"]`, box).disabled = false; sync();
   });
   $('[data-clear]', box).addEventListener('click', () => { if (box.dataset.done) return; picked.length = 0; $$('.in', ans).forEach(x => x.remove()); $$('.tilew', pool).forEach(x => { x.disabled = false; }); sync(); });
   check.addEventListener('click', () => {
     box.dataset.done = '1';
-    const ok = C.checkOrder(picked.map(i => it.tiles[i]), it.zh);
+    const ok = C.checkOrder(picked.map(i => all[i]), it.zh);
     ans.classList.add(ok ? 'ok' : 'no');
     check.disabled = true; $('[data-clear]', box).disabled = true; $$('.tilew', pool).forEach(x => { x.disabled = true; });
+    $('[data-brk]', box).innerHTML = breakdownHTML(it.tiles, pys);
     opts.onDone(ok, $('.fb', box));
   });
 }
@@ -502,6 +508,8 @@ function home() {
 
   ${due ? `<a class="card due" href="#/quiz/due/mix"><div style="font-size:34px">📅</div><div style="flex:1"><h3 style="margin:0">ທົບທວນມື້ນີ້: ${due} ລາຍການ</h3><div class="small muted">ລະບົບທົບທວນແບບເວັ້ນໄລຍະ — ທົບທວນກ່ອນລືມ ຈື່ໄດ້ດົນ</div></div><span class="btn primary">ເລີ່ມ →</span></a>` : ''}
 
+  <a class="card exam-cta learn-cta" href="#/learn/${cur}/${learnNext(cur)}" style="margin-top:14px"><div style="font-size:38px">🌱</div><div style="flex:1"><h3 style="margin:0">ຮຽນເທື່ອລະກ້າວ — ແຕະຄຳໃຫ້ເປັນປະໂຫຍກ</h3>
+    <div class="small muted">ທຸກຄຳມີສຽງ ແລະ pinyin · HSK ${cur} ບົດທີ ${learnNext(cur)}/${learnCount(cur)} · 🔥 ${streakN()} ມື້</div></div><span class="btn primary">ເລີ່ມ</span></a>
   <div class="grid g2" style="margin-top:14px">
     <a class="card exam-cta" href="#/hw/${cur}/${hwNext(cur)}" style="margin:0"><div style="font-size:34px">📝</div><div style="flex:1"><h3 style="margin:0">ການບ້ານມື້ນີ້</h3>
       <div class="small muted">HSK ${cur} · ບົດທີ ${hwNext(cur)}/${hwDays(cur)} · ~${hwMinutes(cur)} ນາທີ · ທັງໝົດ ${hwTotal()} ບົດ</div></div><span class="btn primary">ເລີ່ມ</span></a>
@@ -571,6 +579,7 @@ function level(l) {
 
   <h2>ຝຶກຫັດ</h2>
   <div class="grid g3">
+    <a class="tile" href="#/learn/${l}/${learnNext(l)}" style="border-color:var(--red)"><span class="ic">🌱</span><b>ຮຽນເທື່ອລະກ້າວ</b><span>${learnCount(l)} ບົດ · ແຕະຄຳໃຫ້ເປັນປະໂຫຍກ, ທຸກຄຳມີສຽງ</span></a>
     <a class="tile" href="#/hw/${l}/${hwNext(l)}" style="border-color:var(--red)"><span class="ic">📝</span><b>ການບ້ານ</b><span>${hwDays(l)} ບົດ · ສຳເລັດ ${hwCount(l)} · ຕໍ່ໄປ: ບົດທີ ${hwNext(l)}</span></a>
     <a class="tile" href="#/quiz/${l}/mix" style="border-color:var(--red)"><span class="ic">🌀</span><b>ປະສົມທຸກທັກສະ</b><span>ແນະນຳ — ຟັງ, ອ່ານ, ວັນນະຍຸດ, ສ້າງປະໂຫຍກ</span></a>
     <a class="tile" href="#/patterns/${l}" style="border-color:var(--gold)"><span class="ic">🧩</span><b>ສ້າງປະໂຫຍກ</b><span>${(PATTERNS[l] || []).length} ໂຄງສ້າງໄວຍາກອນ · ${DB[l].p.length} ປະໂຫຍກ</span></a>
@@ -2007,7 +2016,205 @@ function fastRoute() {
   <div class="row" style="margin-top:16px">${S.placement ? '' : '<a class="btn" href="#/test">🎯 ທົດສອບລະດັບກ່ອນ</a>'}<a class="btn primary" href="#/hw/${cur}/${nx}">📝 ເລີ່ມການບ້ານມື້ນີ້</a></div>`;
 }
 
+/* ----- word tiles: pinyin from the sentence itself (keeps tone changes), meaning from the dictionary ----- */
+const hanArr = t => [...C.hanOnly(t)];
+const dictPy = t => { const h = hanArr(t), w = DICT.get(h.join('')); return w ? w.py : h.map(c => (DICT.get(c) || {}).py || '').filter(Boolean).join(' '); };
+// names that are not HSK words but appear in the lessons
+const NAMES = { 老挝: 'ລາວ (ປະເທດ)', 老挝人: 'ຄົນລາວ', 老挝语: 'ພາສາລາວ', 万象: 'ວຽງຈັນ', 琅勃拉邦: 'ຫຼວງພະບາງ', 广州: 'ກວາງໂຈ່ວ', 佛山: 'ຝອຊານ', 昆明: 'ຄຸນໝິງ', 泰国: 'ໄທ', 越南: 'ຫວຽດນາມ', 东南亚: 'ອາຊີຕາເວັນອອກສຽງໃຕ້', 微信: 'WeChat', 阿明: 'ອ້າຍມິງ (ຊື່)' };
+// meaning of a tile: the word itself, or its dictionary parts; nothing when a part is unknown (no misleading glosses)
+const tileLo = t => {
+  const h = hanArr(t).join(''); if (NAMES[h]) return NAMES[h];
+  const w = DICT.get(h); if (w) return w.lo;
+  const parts = C.segment(h, w2 => DICT.has(w2) || !!NAMES[w2]);
+  if (parts.length < 2 || parts.some(g => !g.w)) return '';
+  return parts.map(g => (NAMES[g.t] || DICT.get(g.t).lo).split(/[,;/]/)[0].trim()).join(' + ');
+};
+function tilePinyin(zh, py, tiles) {
+  const toks = py ? C.alignPinyin(zh, py) : null, at = new Map();
+  if (toks) { let n = 0; toks.forEach((t, i) => { at.set(n, i); n += hanArr(t.zh).length; }); }
+  let pos = 0;
+  return tiles.map(t => {
+    const len = hanArr(t).length, a = pos; pos += len;
+    if (toks && at.has(a)) {
+      let i = at.get(a), n = a; const p = [];
+      while (i < toks.length && n < a + len) { p.push(toks[i].py); n += hanArr(toks[i].zh).length; i++; }
+      if (n === a + len) return p.join(' ').toLowerCase();
+    }
+    return dictPy(t);
+  });
+}
+const tileShow = t => t.replace(/[。，！？、；：,.!?;:“”"]/g, '') || t;
+const tileHTML = (t, py) => `<span class="tpy">${esc(py || '')}</span><span class="tzh">${esc(tileShow(t))}</span>`;
+const breakdownHTML = (tiles, pys) => `<div class="brk"><div class="small muted">ແຕ່ລະຄຳໃນປະໂຫຍກ (ແຕະເພື່ອຟັງ):</div><div class="brk-row">${tiles.map((t, i) =>
+  `<button class="bw" data-say="${esc(C.hanOnly(t) || t)}"><span class="bpy">${esc(pys[i] || '')}</span><b class="zh">${esc(tileShow(t))}</b><small>${esc(tileLo(t))}</small></button>`).join('<span class="bplus">+</span>')}</div></div>`;
+
+/* ----- step-by-step lessons: short sentences first, every tile speaks ----- */
+const LEARN_N = 5, LPOOL = {};
+function learnPool(l) {
+  if (LPOOL[l]) return LPOOL[l];
+  const seen = new Set(), out = [];
+  const add = (x, voice) => {
+    if (!x || !x.zh || !x.lo || seen.has(x.zh)) return;
+    const tiles = C.learnTiles(x.zh, hasWord);
+    if (!tiles || tiles.length < 2 || tiles.length > (l <= 2 ? 8 : 11)) return;
+    seen.add(x.zh);
+    out.push({ id: x.id || 't:' + x.zh, zh: x.zh, py: x.py, lo: x.lo, en: x.en || '', tiles, voice: voice || '', kind: 's' });
+  };
+  DB[l].s.forEach(x => add(x)); DB[l].p.forEach(x => add(x));
+  (DIALOGUES[l] || []).forEach(d => d.lines.forEach(x => add(x, voiceOf(x))));
+  (BUSINESS[l] || []).forEach(d => d.lines.forEach(x => add(x, voiceOf(x))));
+  out.sort((a, b) => a.tiles.length - b.tiles.length || hanArr(a.zh).length - hanArr(b.zh).length);
+  return (LPOOL[l] = out);
+}
+const learnCount = l => Math.ceil(learnPool(l).length / LEARN_N);
+const learnKey = (l, n) => l + ':' + n;
+const learnDone = (l, n) => !!(S.learn || {})[learnKey(l, n)];
+const learnNext = l => { for (let n = 1; n <= learnCount(l); n++) if (!learnDone(l, n)) return n; return learnCount(l); };
+const learnDoneCount = l => { let c = 0; for (let n = 1; n <= learnCount(l); n++) if (learnDone(l, n)) c++; return c; };
+
+const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const streakN = () => { const st = S.streak; if (!st) return 0; return st.last === dayKey(new Date()) || st.last === dayKey(new Date(Date.now() - 864e5)) ? st.n : 0; };
+function bumpStreak() {
+  const t = dayKey(new Date()), st = S.streak || { n: 0, last: '' };
+  if (st.last !== t) { st.n = st.last === dayKey(new Date(Date.now() - 864e5)) ? st.n + 1 : 1; st.last = t; }
+  S.streak = st; save(); return st.n;
+}
+
+function learnPlan(l, n) {
+  const pool = learnPool(l), sents = pool.slice((n - 1) * LEARN_N, n * LEARN_N), seed = l * 997 + n;
+  const words = [...new Set(sents.flatMap(s => s.tiles))].filter(t => DICT.has(t)).map(t => DICT.get(t));
+  const fresh = words.filter(w => !(S.known || {})[w.zh]).slice(0, 4);
+  const levelWords = DB[l].w.length ? DB[l].w : DB[1].w;
+  const extraFor = s => {
+    const own = new Set(s.tiles);
+    const cand = [...words.map(w => w.zh), ...seeded(levelWords, seed).slice(0, 30).map(w => w.zh)].filter(t => !own.has(t));
+    return [...new Set(cand)].slice(0, Math.min(3, Math.max(2, 9 - s.tiles.length)));
+  };
+  const q = fresh.map(w => ({ k: 'intro', w }));
+  const mw = [...new Map((fresh.length >= 3 ? fresh : words).map(w => [w.lo, w])).values()].slice(0, 4);
+  if (mw.length >= 3) q.push({ k: 'match', ws: mw });
+  sents.forEach((s, i) => {
+    if (i >= 2) q.push({ k: 'meaning', s });
+    q.push({ k: i % 2 ? 'listenbuild' : 'build', s, extra: extraFor(s) });
+    if (i < 2 && s.tiles.some(t => DICT.has(t))) q.push({ k: 'blank', s });
+  });
+  if (sents.length) q.push({ k: 'speak', s: sents[sents.length - 1] });
+  return { sents, words, fresh, q };
+}
+
+function learnPath(l) {
+  l = +l || maxUnlocked(); if (!DB[l]) l = 1;
+  const lock = !isUnlocked(l), total = learnCount(l), next = learnNext(l), st = streakN();
+  const chips = LEVELS.map(L => `<a class="chip ${L === l ? 'on' : ''}" href="#/learn/${L}">${isUnlocked(L) ? '' : '🔒 '}HSK ${L}</a>`).join('');
+  let nodes = '';
+  for (let n = 1; n <= total; n++) {
+    if ((n - 1) % 5 === 0) { const u = (n - 1) / 5 + 1, s0 = learnPool(l)[(n - 1) * LEARN_N]; nodes += `<div class="unit"><b>ໜ່ວຍທີ ${u}</b>${s0 ? `<span class="small">${esc(s0.lo)}</span>` : ''}</div>`; }
+    const done = learnDone(l, n), cur = n === next && !done, x = Math.round(Math.sin(n * 0.9) * 70);
+    nodes += `<a class="lnode ${done ? 'done' : ''} ${cur ? 'cur' : ''}" style="transform:translateX(${x}px)" href="#/learn/${l}/${n}" aria-label="ບົດທີ ${n}">
+      ${cur ? '<span class="lgo">ເລີ່ມ</span>' : ''}<span class="lcirc">${done ? '✓' : n}</span></a>`;
+  }
+  app.innerHTML = `<h1 style="margin-bottom:4px">🌱 ຮຽນເທື່ອລະກ້າວ</h1>
+  <p class="muted" style="margin-top:0">ຮຽນຄຳໃໝ່ → ຈັບຄູ່ → ແຕະຄຳຕາມລຳດັບໃຫ້ເປັນປະໂຫຍກ. <b>ແຕະຄຳໃດກໍ່ມີສຽງ</b> ແລະ pinyin. ເລີ່ມຈາກປະໂຫຍກສັ້ນ ໄປຫາຍາວ.</p>
+  <div class="row" style="justify-content:space-between"><div class="chips">${chips}</div><div class="streak">🔥 ${st} ມື້ · ${S.xp} XP</div></div>
+  ${lock ? lockHTML(l) : `<div class="small muted" style="margin-top:8px">HSK ${l}: ສຳເລັດ ${learnDoneCount(l)}/${total} ບົດ · ${learnPool(l).length} ປະໂຫຍກ</div><div class="lpath">${nodes}</div>
+  ${l < 6 ? `<a class="card" style="display:block;text-align:center" href="#/exam/${l}">🏁 ພ້ອມແລ້ວບໍ? ສອບເສັງເລື່ອນຂັ້ນ HSK ${l} →</a>` : ''}`}`;
+}
+
+function learnRun(l, n) {
+  l = +l; n = +n;
+  if (!DB[l] || !isUnlocked(l) || !(n >= 1 && n <= learnCount(l))) return learnPath(l);
+  const P = learnPlan(l, n), q = [...P.q], back = `#/learn/${l}`;
+  let i = 0, scored = 0, firstOk = 0;
+  const total0 = q.length;
+  const show = () => {
+    if (i >= q.length) return finish();
+    const ex = q[i];
+    app.innerHTML = `<div class="qwrap">
+      <div class="qtop"><a href="${back}" class="muted" aria-label="ອອກ">✕</a><div class="bar"><i style="width:${Math.min(100, i / total0 * 100)}%"></i></div><span class="qtag">${Math.min(i + 1, total0)}/${total0}</span></div>
+      <div id="qbox"></div></div>`;
+    const box = $('#qbox');
+    const go = () => { i++; show(); };
+    const done = (ok, x) => {
+      if (!ex.retry) { scored++; if (ok) firstOk++; }
+      if (x && BYID[x.id]) record(x.id, ok);
+      else if (ok) { S.xp += 10; save(); }
+      if (!ok && !ex.retry && ex.k !== 'speak') q.push({ ...ex, retry: true });
+    };
+    const fb = (ok, f, s) => { say(s.zh, false, s.voice); feedbackNext(f, ok, s, s.voice, go); };
+    if (ex.k === 'intro') return learnIntro(box, ex.w, go);
+    if (ex.k === 'match') return learnMatch(box, ex.ws, ok => { done(ok); go(); });
+    if (ex.k === 'speak') return renderSpeak(box, ex.s, ok => { done(ok, ex.s); go(); });
+    if (ex.k === 'build' || ex.k === 'listenbuild') {
+      return renderBuild(box, ex.s, { listen: ex.k === 'listenbuild', extra: ex.extra, voice: ex.s.voice,
+        onDone: (ok, f) => { done(ok, ex.s); fb(ok, f, ex.s); } });
+    }
+    if (ex.k === 'blank') return learnBlank(box, ex.s, P, (ok, f) => { done(ok, ex.s); fb(ok, f, ex.s); });
+    if (ex.k === 'meaning') {
+      const others = seeded([...P.sents, ...learnPool(l)].filter(s => s.lo !== ex.s.lo), l * 31 + n + i).map(s => s.lo);
+      const opts = shuffle([{ label: ex.s.lo, ok: true }, ...[...new Set(others)].slice(0, 2).map(lo => ({ label: lo, ok: false }))]);
+      renderChoices(box, { ask: 'ຟັງແລ້ວເລືອກຄວາມໝາຍ', prompt: playBig(ex.s.zh, ex.s.voice), opts, autoplay: ex.s.zh, voice: ex.s.voice },
+        { onDone: (ok, f) => { done(ok, ex.s); feedbackNext(f, ok, ex.s, ex.s.voice, go); } });
+    }
+  };
+  const finish = () => {
+    const pctOk = scored ? Math.round(firstOk / scored * 100) : 100;
+    S.learn = S.learn || {}; S.learn[learnKey(l, n)] = { p: pctOk, t: Date.now() };
+    S.known = S.known || {}; P.words.forEach(w => { S.known[w.zh] = 1; });
+    S.xp += 20; const st = bumpStreak(); save();
+    const nextN = n < learnCount(l) ? n + 1 : null;
+    app.innerHTML = `<div class="qwrap"><div class="card result">
+      <div style="font-size:52px">🎉</div><h2 style="margin:4px 0">ສຳເລັດບົດທີ ${n}!</h2>
+      <div class="row" style="justify-content:center;gap:18px;margin:10px 0"><div><div class="lvl" style="font-size:28px">${pctOk}%</div><div class="small muted">ຖືກເທື່ອທຳອິດ</div></div>
+        <div><div class="lvl" style="font-size:28px">🔥 ${st}</div><div class="small muted">ມື້ຕິດຕໍ່ກັນ</div></div><div><div class="lvl" style="font-size:28px">${P.words.length}</div><div class="small muted">ຄຳທີ່ໃຊ້</div></div></div>
+      <div class="row" style="justify-content:center">${nextN ? `<a class="btn primary" href="#/learn/${l}/${nextN}">ບົດຕໍ່ໄປ →</a>` : `<a class="btn primary" href="#/exam/${l}">🏁 ສອບເສັງ HSK ${l}</a>`}<a class="btn" href="${back}">ເສັ້ນທາງ</a></div></div>
+      <h2>ປະໂຫຍກທີ່ຮຽນມື້ນີ້</h2>${P.sents.map(s => transcriptHTML(s, s.voice)).join('')}</div>`;
+  };
+  show();
+}
+
+function learnIntro(box, w, go) {
+  box.innerHTML = `<div class="card prompt intro"><div class="pill">✨ ຄຳໃໝ່</div>
+    <button class="introbig" data-say="${esc(w.zh)}" aria-label="ຟັງ"><span class="py" style="color:var(--red);font-size:22px">${esc(w.py)}</span><span class="big">${esc(w.zh)}</span></button>
+    <div style="font-size:22px;margin-top:6px">${esc(w.lo)}</div><div class="muted small">${esc(w.en)}</div>
+    <div class="row" style="justify-content:center;margin-top:10px">${sayBtns(w.zh)}</div>
+    ${exampleLine(w.zh)}
+    <p class="small muted">ແຕະຕົວອັກສອນເພື່ອຟັງອີກ · ເວົ້າຕາມດັງໆ 2 ເທື່ອ</p></div>
+    <button class="btn primary block" data-next>ຕໍ່ໄປ →</button>`;
+  say(w.zh);
+  $('[data-next]', box).addEventListener('click', go);
+}
+
+function learnMatch(box, ws, onDone) {
+  const L = shuffle(ws.map((w, i) => i)), R = shuffle(ws.map((w, i) => i));
+  box.innerHTML = `<div class="card prompt"><div class="ask">ຈັບຄູ່: ແຕະຄຳຈີນ (ມີສຽງ) ແລ້ວແຕະຄວາມໝາຍ</div></div>
+    <div class="match"><div>${L.map(i => `<button class="mt zh" data-z="${i}"><span class="tpy">${esc(ws[i].py)}</span>${esc(ws[i].zh)}</button>`).join('')}</div>
+    <div>${R.map(i => `<button class="mt" data-l="${i}">${esc(ws[i].lo)}</button>`).join('')}</div></div><div class="fb"></div>`;
+  let sel = null, miss = 0, left = ws.length;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.mt'); if (!b || b.disabled) return;
+    if (b.dataset.z !== undefined) { say(ws[+b.dataset.z].zh); $$('.mt[data-z]', box).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = +b.dataset.z; return; }
+    if (sel === null) return;
+    const zb = $(`.mt[data-z="${sel}"]`, box);
+    if (+b.dataset.l === sel) {
+      zb.disabled = b.disabled = true; zb.classList.remove('sel'); zb.classList.add('ok'); b.classList.add('ok'); sel = null;
+      if (--left === 0) setTimeout(() => onDone(miss === 0), 450);
+    } else { miss++; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 450); }
+  });
+}
+
+function learnBlank(box, s, P, onDone) {
+  const pys = tilePinyin(s.zh, s.py, s.tiles);
+  const cands = s.tiles.map((t, k) => k).filter(k => DICT.has(s.tiles[k]));
+  const k = cands.find(k => P.fresh.some(w => w.zh === s.tiles[k])) ?? cands[0];
+  const right = s.tiles[k];
+  const pool = [...new Set([...P.words.map(w => w.zh), ...seeded(DB[1].w, s.zh.length).slice(0, 20).map(w => w.zh)])].filter(t => t !== right && !s.tiles.includes(t));
+  const opts = shuffle([{ label: right, ok: true }, ...pool.slice(0, 3).map(t => ({ label: t, ok: false }))]);
+  const sent = s.tiles.map((t, j) => j === k ? '<span class="blank">＿＿</span>' : `<span class="bt"><span class="tpy">${esc(pys[j])}</span>${esc(t)}</span>`).join('');
+  renderChoices(box, { ask: 'ເລືອກຄຳທີ່ຂາດ (ແຕະ 🔊 ເພື່ອຟັງແຕ່ລະຄຳ)', prompt: `<div class="lo-big">${esc(s.lo)}</div><div class="zh blanksent">${sent}</div>`, opts, optClass: 'zh', speakOpts: true }, { onDone });
+}
+
 const routes = { '': home, fast: fastRoute,
+  learn: (l, n) => (n === undefined || n === '' ? learnPath(l) : learnRun(l, n)),
   hw: (l, n, go) => (l === undefined || l === '' ? hwIndex() : n === undefined || n === '' ? hwLevel(l) : go === 'go' ? hwRun(l, n) : hwDay(l, n)), test: placement, levels,
   biz: (l, i) => (l === undefined || l === '' ? bizIndex() : bizPlay(l, i)),
   type: l => (l === undefined || l === '' ? typeGuide() : typeRun(l)),
@@ -2019,7 +2226,7 @@ function router() {
   window.scrollTo(0, 0);
   $$('nav a').forEach(a => {
     const h = a.getAttribute('href').replace('#/', '');
-    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar') || (h === 'biz' && ['biz', 'type'].includes(r)) || (h === 'hw' && r === 'fast'));
+    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar') || (h === 'biz' && ['biz', 'type'].includes(r)) || (h === 'hw' && r === 'fast') || (h === 'learn' && r === 'learn'));
   });
 }
 addEventListener('hashchange', router);

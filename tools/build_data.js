@@ -141,6 +141,18 @@ PY.allTexts().forEach(t => texts.add(t));
 GR.allTexts().forEach(t => texts.add(t));
 Object.values(business).forEach(list => list.forEach(d => d.lines.forEach(x => texts.add(x.zh))));
 phrases.forEach(g => g.items.forEach(x => texts.add(x.zh)));
+// every word tile you can tap in sentence-building exercises gets its own recording
+{
+  const dict = new Set(); for (const l of LEVELS) words[l].forEach(r => dict.add(r[0]));
+  const has = w => dict.has(w);
+  const addTiles = zh => (CORE.learnTiles(zh, has) || []).forEach(t => texts.add(t));
+  for (const l of LEVELS) {
+    sentences[l].forEach(r => addTiles(r[0]));
+    patterns[l].forEach(p => p.ex.forEach(e => { addTiles(e.zh); e.tiles.forEach(t => { const h = CORE.hanOnly(t); if (h) texts.add(h); }); }));
+    (dialogues[l] || []).forEach(d => d.lines.forEach(x => addTiles(x.zh)));
+  }
+  Object.values(business).forEach(list => list.forEach(d => d.lines.forEach(x => addTiles(x.zh))));
+}
 // second (male) voice: speaker B in dialogues and business scenarios
 const textsM = new Set();
 for (const l of LEVELS) (dialogues[l] || []).forEach(d => d.lines.forEach(x => { if (x.who === 'B') textsM.add(x.zh); }));

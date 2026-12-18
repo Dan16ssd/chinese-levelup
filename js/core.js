@@ -316,9 +316,22 @@
     }
     return out;
   }
+  // Word tiles for "tap the words in order" exercises: dictionary words, with runs of
+  // unknown characters (names, rare words) kept together. null if the sentence has digits/Latin.
+  function learnTiles(zh, has) {
+    if (/[0-9A-Za-z]/.test(zh)) return null;
+    const out = [];
+    let unk = false;
+    for (const g of segment(zh, has)) {
+      if (!HAN.test(g.t)) { unk = false; continue; }
+      if (!g.w && unk) out[out.length - 1] += g.t; else out.push(g.t);
+      unk = !g.w;
+    }
+    return out;
+  }
 
   return {
-    plainPy, pyTokens, syllables, alignPinyin, hanOnly, segment, HAN,
+    plainPy, pyTokens, syllables, alignPinyin, hanOnly, segment, learnTiles, HAN,
     rand, shuffle, sample, parseItems, TONES, MARK, toneVariants, markTone, hanzi, similarity,
     fnv1a, audioName, DAY, MIN, schedule, isMastered, isDue, migrateStat, mergeProgress,
     normSentence, checkOrder, tilesOf, parsePatterns, parseDialogues,

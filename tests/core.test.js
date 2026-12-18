@@ -104,3 +104,10 @@ test('segment: longest dictionary match, unknown characters stay single', () => 
   assert.deepEqual(C.segment('我们学习汉语。', w => dict.has(w)).map(g => g.t), ['我们', '学习', '汉语', '。']);
   assert.deepEqual(C.segment('琅勃', w => dict.has(w)).map(g => [g.t, g.w]), [['琅', false], ['勃', false]]);
 });
+
+test('learnTiles: dictionary words, unknown runs (names) stay together, no digits', () => {
+  const dict = new Set(['我', '叫', '你好', '是', '老师']);
+  assert.deepEqual(C.learnTiles('你好，我叫阿明。', w => dict.has(w)), ['你好', '我', '叫', '阿明']);
+  assert.deepEqual(C.learnTiles('我是老师。', w => dict.has(w)), ['我', '是', '老师']);
+  assert.equal(C.learnTiles('我有3个', w => dict.has(w)), null);
+});
