@@ -6,6 +6,10 @@ It focuses on real-world **listening, speaking and reading** (no handwriting pra
 Live: https://dan16ssd.github.io/chinese-levelup/
 
 ## Features
+- 💼 **Business track**: 15 real scenarios (suppliers: first contact, MOQ & price, samples, payment terms, quality claims, logistics via the Laos–China railway; meetings; business dinners & toasting; pitching to a CEO; WeChat texting). You play B and answer by typing, choosing or speaking; Lao culture tips
+- 👆 **Tap any Chinese word** for pinyin, Lao meaning, audio, its characters and example sentences; **拼** toggle shows pinyin above characters (with real tone changes)
+- ⌨️ **Pinyin keyboard trainer** that works like WeChat/phone input (type pinyin → pick the right characters among homophones; also accepts a real Chinese keyboard) + install guide for Android/iPhone/Windows/Mac
+- 🎧 **Listen & respond**: audio first with no text — understand, pick a reply, or type what you heard; a second (male) voice and ⚡ native-speed playback
 - 🎯 **Adaptive HSK placement test** (HSK 1 → 6) that unlocks the levels you already know
 - 🏁 **Level-up exam per level** (20 questions: listening, reading, tones, sentence building, dialogue comprehension); 80% unlocks the next level
 - 📚 **The complete HSK 2.0 vocabulary (5,000+ words)** plus 124 real-life sentences, with pinyin, Lao and English
@@ -27,6 +31,8 @@ content/            source content (edit these)
   lao/              Lao translations for the official words  (汉字|ລາວ|English override|pinyin override)
   patterns.txt      sentence patterns + builder examples per level
   dialogues.txt     dialogues / passages + comprehension questions
+  business.txt      business & texting scenarios (B = the learner)
+  phrases.txt       must-know texting / business phrases
   review/           lao_review.csv — export for native-speaker review
 js/core.js          pure logic (tones, SRS, parsers, pitch tracking) — shared by app, build and tests
 js/app.js           the UI
@@ -40,6 +46,7 @@ tests/              node:test unit + data-integrity tests
 ```
 npm run build      # content/ -> js/data/, audio/texts.tsv, content/review/lao_review.csv
 npm run audio      # pip install edge-tts; generates missing MP3s only
+python tools/gen_audio.py --dir m --voice zh-CN-YunxiNeural   # male voice for speaker B
 npm test
 python -m http.server 8000
 ```

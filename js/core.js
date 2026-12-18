@@ -155,11 +155,13 @@
       if (!line || line.startsWith('//')) continue;
       if (/^##\s*\d/.test(line)) { lvl = +line.replace(/\D/g, ''); out[lvl] = out[lvl] || []; cur = null; continue; }
       if (line.startsWith('@')) {
-        const [title, lo, type] = line.slice(1).split('|').map(s => s.trim());
+        const [title, lo, type, cat] = line.slice(1).split('|').map(s => s.trim());
         cur = { title, lo, type: type || 'dialog', lines: [], qs: [] };
+        if (cat) cur.cat = cat;
         out[lvl].push(cur); continue;
       }
       if (!cur) continue;
+      if (line.startsWith('!')) { (cur.tips = cur.tips || []).push(line.slice(1).trim()); continue; }
       if (line.startsWith('?')) {
         const [q, ok, ...wrong] = line.slice(1).split('|').map(s => s.trim());
         cur.qs.push({ q, ok, wrong }); continue;
@@ -271,7 +273,52 @@
     return Math.max(0, Math.min(100, Math.round(100 - err * 35)));
   }
 
+  /* ---------- typing (pinyin input) and word lookup ---------- */
+  const HAN = /[\u3007\u3400-\u9fff]/;
+  // what you actually type on a pinyin keyboard: no tones, no spaces, ü → v
+  function plainPy(s) {
+    return String(s).toLowerCase().replace(/[üǖǘǚǜ]/g, 'v').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+  }
+  const pyTokens = py => String(py).split(/[\s,.?!;:，。？！；：、"“”‘’()（）…—\-·]+/).filter(t => /[a-zA-Zü]/.test(t));
+  const syllables = tok => tok.split("'").reduce((n, part) => n + (plainPy(part).match(/[aeiouv]+/g) || []).length, 0);
+  // Split a sentence into [{zh, py, plain}] chunks, one per pinyin word, so a learner can type it word by word.
+  // Returns null if the pinyin does not line up with the characters.
+  function alignPinyin(zh, py) {
+    const chars = [...String(zh)].filter(c => HAN.test(c));
+    const toks = pyTokens(py), out = [];
+    let i = 0;
+    for (const tok of toks) {
+      let n = syllables(tok);
+      if (!n) return null;
+      let chunk = chars.slice(i, i + n).join('');
+      i += n;
+      const p = plainPy(tok);
+      if (/r$/.test(p) && p !== 'er' && chars[i] === '儿') { chunk += '儿'; i++; }
+      if ([...chunk].length !== n + (chunk.endsWith('儿') && /r$/.test(p) && p !== 'er' ? 1 : 0)) return null;
+      out.push({ zh: chunk, py: tok, plain: p });
+    }
+    return i === chars.length && out.length ? out : null;
+  }
+  const hanOnly = s => [...String(s)].filter(c => HAN.test(c)).join('');
+  // Greedy longest-match word split. has(word) says whether a word is in the dictionary.
+  function segment(text, has, max = 8) {
+    const cs = [...String(text)], out = [];
+    let i = 0;
+    while (i < cs.length) {
+      if (!HAN.test(cs[i])) {
+        let j = i; while (j < cs.length && !HAN.test(cs[j])) j++;
+        out.push({ t: cs.slice(i, j).join(''), w: false }); i = j; continue;
+      }
+      let len = Math.min(max, cs.length - i);
+      for (; len > 1; len--) { const sub = cs.slice(i, i + len); if (sub.every(c => HAN.test(c)) && has(sub.join(''))) break; }
+      const t = cs.slice(i, i + len).join('');
+      out.push({ t, w: has(t) }); i += len;
+    }
+    return out;
+  }
+
   return {
+    plainPy, pyTokens, syllables, alignPinyin, hanOnly, segment, HAN,
     rand, shuffle, sample, parseItems, TONES, MARK, toneVariants, markTone, hanzi, similarity,
     fnv1a, audioName, DAY, MIN, schedule, isMastered, isDue, migrateStat, mergeProgress,
     normSentence, checkOrder, tilesOf, parsePatterns, parseDialogues,

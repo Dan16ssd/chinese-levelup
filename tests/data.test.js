@@ -93,3 +93,28 @@ test('sentence-making course: every frame sentence renders, has audio, Lao and c
   const time = G.RULES.find(r => r.zhTitle.includes('时间 + 动词'));
   assert.deepEqual(G.laoOrderChunks(time, [0, 1, 0]), ['我', '去学校', '明天']);
 });
+
+test('business track: every category, typeable learner lines, both voices recorded', () => {
+  const B = window.BUSINESS, P = window.PHRASES;
+  const all = Object.values(B).flat();
+  ['daily', 'meet', 'supplier', 'dinner', 'ceo'].forEach(c => assert.ok(all.some(d => d.cat === c), 'no scenario for ' + c));
+  const main = new Set(fs.readFileSync(path.join(ROOT, 'audio/texts.tsv'), 'utf8').trim().split('\n').map(r => r.split('\t')[1]));
+  const male = new Set(fs.readFileSync(path.join(ROOT, 'audio/m/texts.tsv'), 'utf8').trim().split('\n').map(r => r.split('\t')[1]));
+  all.forEach(d => {
+    assert.ok(d.qs.length >= 2 && (d.tips || []).length, d.title);
+    d.lines.forEach(x => {
+      assert.ok(main.has(x.zh), 'no audio: ' + x.zh);
+      if (x.who === 'B') { assert.ok(C.alignPinyin(x.zh, x.py), 'not typeable: ' + x.zh); assert.ok(male.has(x.zh), 'no male audio: ' + x.zh); }
+    });
+  });
+  assert.ok(P.length >= 2 && P.every(g => g.items.every(x => main.has(x.zh) && C.alignPinyin(x.zh, x.py))));
+  if (fs.readdirSync(path.join(ROOT, 'audio/m')).some(f => f.endsWith('.mp3'))) male.forEach(t => assert.ok(fs.existsSync(path.join(ROOT, 'audio/m', C.audioName(t))), 'missing male mp3 ' + t));
+});
+test('typing: almost all sentences can be typed chunk by chunk', () => {
+  let n = 0, ok = 0;
+  for (let l = 1; l <= 6; l++) {
+    C.parseItems(HSK_RAW[l].s, l, 's').forEach(it => { n++; if (C.alignPinyin(it.zh, it.py)) ok++; });
+    DIALOGUES[l].forEach(d => d.lines.forEach(x => { n++; if (C.alignPinyin(x.zh, x.py)) ok++; }));
+  }
+  assert.ok(ok / n > 0.97, `${ok}/${n}`);
+});

@@ -86,3 +86,21 @@ test('contour score: same tone high, opposite tone low', () => {
   assert.ok(diff < same - 25, `diff ${diff} vs same ${same}`);
   assert.equal(C.contourScore([], rise), null);
 });
+
+test('plainPy: what you type on a pinyin keyboard', () => {
+  assert.equal(C.plainPy('Nǐ hǎo!'), 'nihao');
+  assert.equal(C.plainPy('nǚ'), 'nv');
+  assert.equal(C.plainPy("qīshí'èr"), 'qishier');
+});
+test('alignPinyin splits a sentence into typeable chunks', () => {
+  assert.deepEqual(C.alignPinyin('我去哪儿？', 'Wǒ qù nǎr?').map(t => t.zh), ['我', '去', '哪儿']);
+  assert.deepEqual(C.alignPinyin('七十二成交。', "qīshí'èr chéngjiāo.").map(t => t.zh), ['七十二', '成交']);
+  assert.deepEqual(C.alignPinyin('一会儿见', 'yíhuìr jiàn').map(t => t.zh), ['一会儿', '见']);
+  assert.deepEqual(C.alignPinyin('二〇一八年', 'èr líng yī bā nián').map(t => t.zh).join(''), '二〇一八年');
+  assert.equal(C.alignPinyin('我叫阿明。', 'wǒ jiào'), null);
+});
+test('segment: longest dictionary match, unknown characters stay single', () => {
+  const dict = new Set(['我们', '学习', '汉语', '学']);
+  assert.deepEqual(C.segment('我们学习汉语。', w => dict.has(w)).map(g => g.t), ['我们', '学习', '汉语', '。']);
+  assert.deepEqual(C.segment('琅勃', w => dict.has(w)).map(g => [g.t, g.w]), [['琅', false], ['勃', false]]);
+});

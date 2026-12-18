@@ -141,35 +141,46 @@ if (TTS.ok) speechSynthesis.onvoiceschanged = () => TTS.load();
 
 const AUDIO = {
   el: null,
-  url: t => 'audio/' + C.audioName(t),
+  url: (t, voice) => 'audio/' + (voice === 'm' ? 'm/' : '') + C.audioName(t),
   stop() {
     if (this.el) { this.el.pause(); this.el = null; }
     if (TTS.ok) speechSynthesis.cancel();
   },
-  // resolves when playback ends
-  play(text, slow) {
+  // resolves when playback ends. speed: true = slow, a number = playback-rate factor (e.g. 1.25 native speed).
+  // voice 'm' = second (male) speaker; falls back to the main voice, then to device TTS.
+  play(text, speed, voice) {
     this.stop();
+    const slow = speed === true;
     const tts = () => TTS.speak(text, slow ? 0.5 : undefined);
     if (S.settings.engine === 'tts') return tts();
+    const urls = voice === 'm' ? [this.url(text, 'm'), this.url(text)] : [this.url(text)];
+    const base = Math.max(0.5, Math.min(1.5, S.settings.rate / 0.85));
     return new Promise(res => {
-      const a = new Audio(this.url(text));
+      const a = new Audio(urls.shift());
       this.el = a;
       let fell = false;
-      const fallback = () => { if (fell || this.el !== a) return res(); fell = true; this.el = null; tts().then(res); };
+      const fallback = () => {
+        if (fell || this.el !== a) return res();
+        if (urls.length) { a.src = urls.shift(); a.play().catch(() => {}); return; }
+        fell = true; this.el = null; tts().then(res);
+      };
       a.preservesPitch = a.webkitPreservesPitch = true;
-      a.playbackRate = slow ? 0.6 : Math.max(0.5, Math.min(1.5, S.settings.rate / 0.85));
-      a.onended = () => res();
+      a.playbackRate = slow ? 0.6 : typeof speed === 'number' ? Math.min(2, base * speed) : base;
+      // never hang a conversation: some devices never fire "ended" (no audio output, locked screen…)
+      let guard = setTimeout(() => res(), 20000);
+      a.onloadedmetadata = () => { if (isFinite(a.duration)) { clearTimeout(guard); guard = setTimeout(() => res(), a.duration / a.playbackRate * 1000 + 1500); } };
+      a.onended = () => { clearTimeout(guard); res(); };
       a.onerror = fallback;
       a.play().catch(err => { if (err && err.name === 'NotAllowedError') res(); else if (err && err.name !== 'AbortError') fallback(); else res(); });
     });
   }
 };
-const say = (text, slow) => AUDIO.play(text, slow);
+const say = (text, speed, voice) => AUDIO.play(text, speed, voice);
 
-const sayBtns = zh => `<button class="say" data-say="${esc(zh)}" title="ຟັງ" aria-label="ຟັງ">🔊</button><button class="say" data-say="${esc(zh)}" data-slow="1" title="ຟັງຊ້າໆ" aria-label="ຟັງຊ້າໆ">🐢</button>`;
+const sayBtns = (zh, voice) => { const v = voice ? ` data-voice="${voice}"` : ''; return `<button class="say" data-say="${esc(zh)}"${v} title="ຟັງ" aria-label="ຟັງ">🔊</button><button class="say" data-say="${esc(zh)}"${v} data-slow="1" title="ຟັງຊ້າໆ" aria-label="ຟັງຊ້າໆ">🐢</button>`; };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-say]');
-  if (b) { e.stopPropagation(); say(b.dataset.say, !!b.dataset.slow); return; }
+  if (b) { e.stopPropagation(); say(b.dataset.say, b.dataset.fast ? 1.25 : !!b.dataset.slow, b.dataset.voice); return; }
   const r = e.target.closest('[data-report]');
   if (r) {
     e.stopPropagation();
@@ -283,7 +294,7 @@ function distract(it, key, n) {
   }
   return out;
 }
-const playBig = zh => `<div style="margin-top:12px"><button class="playbig" data-say="${esc(zh)}" aria-label="ຟັງ">🔊</button><div class="row" style="justify-content:center;margin-top:10px"><button class="say" data-say="${esc(zh)}" data-slow="1" aria-label="ຟັງຊ້າໆ">🐢</button></div></div>`;
+const playBig = (zh, voice) => { const v = voice ? ` data-voice="${voice}"` : ''; return `<div style="margin-top:12px"><button class="playbig" data-say="${esc(zh)}"${v} aria-label="ຟັງ">🔊</button><div class="row" style="justify-content:center;margin-top:10px"><button class="say" data-say="${esc(zh)}"${v} data-slow="1" aria-label="ຟັງຊ້າໆ" title="ຊ້າ">🐢</button><button class="say" data-say="${esc(zh)}"${v} data-fast="1" aria-label="ຄວາມໄວຄົນຈີນ" title="ຄວາມໄວຄົນຈີນ">⚡</button></div></div>`; };
 function buildQ(it, type) {
   let prompt = '', key = 'lo', ask = '', audio = false, optClass = '';
   switch (type) {
@@ -312,7 +323,7 @@ function buildQ(it, type) {
 const revealHTML = it => `
   <div class="reveal">
     <div class="row" style="justify-content:space-between">
-      <div><div class="zh">${esc(it.zh)}</div><div class="py">${esc(it.py)}</div></div>
+      <div style="min-width:0"><div class="zh">${zhText(it.zh, it.py)}</div><div class="py">${esc(it.py)}</div></div>
       <div class="row">${sayBtns(it.zh)}${reportBtn(it)}</div>
     </div>
     <div style="margin-top:6px;font-size:18px">${esc(it.lo)}</div>
@@ -328,7 +339,7 @@ function renderChoices(box, q, opts) {
       ${opts.allowSkip ? `<button class="btn" data-skip>🤷 ບໍ່ຮູ້ / ຂ້າມ</button>` : ''}
     </div>
     <div class="fb"></div>`;
-  if (q.autoplay) say(q.autoplay);
+  if (q.autoplay) say(q.autoplay, false, q.voice);
   let answered = false;
   const answer = i => {
     if (answered) return; answered = true;
@@ -491,6 +502,14 @@ function home() {
 
   ${due ? `<a class="card due" href="#/quiz/due/mix"><div style="font-size:34px">📅</div><div style="flex:1"><h3 style="margin:0">ທົບທວນມື້ນີ້: ${due} ລາຍການ</h3><div class="small muted">ລະບົບທົບທວນແບບເວັ້ນໄລຍະ — ທົບທວນກ່ອນລືມ ຈື່ໄດ້ດົນ</div></div><span class="btn primary">ເລີ່ມ →</span></a>` : ''}
 
+  <a class="card exam-cta" href="#/biz" style="margin-top:14px"><div style="font-size:34px">💼</div><div style="flex:1"><h3 style="margin:0">ພາສາຈີນທຸລະກິດ</h3>
+    <div class="small muted">ຜູ້ສະໜອງ, ຕໍ່ລາຄາ, ສົ່ງຂໍ້ຄວາມ WeChat, ງານລ້ຽງ ແລະ ລົມກັບ CEO — ທ່ານຕອບເອງ (ພິມ / ເລືອກ / ເວົ້າ)</div></div><span class="btn primary">ເລີ່ມ</span></a>
+  <div class="grid g3" style="margin-top:10px">
+    <a class="tile" href="#/listen/${cur}"><span class="ic">🎧</span><b>ຟັງ ແລະ ຕອບ</b><span>ຟັງກ່ອນ ບໍ່ມີຕົວໜັງສື — ຝຶກຫູໃຫ້ເຂົ້າໃຈຄົນຈີນ</span></a>
+    <a class="tile" href="#/type"><span class="ic">⌨️</span><b>ພິມພາສາຈີນ</b><span>ຕິດຕັ້ງຄີບອດ + ຝຶກພິມ pinyin ຄື WeChat</span></a>
+    <div class="tile"><span class="ic">拼</span><b>ແຕະຄຳໃດກໍ່ໄດ້</b><span>ແຕະຕົວອັກສອນຈີນ ເພື່ອເບິ່ງຄວາມໝາຍ, ສຽງ ແລະ ຕົວຢ່າງ. ປຸ່ມ 拼 ເທິງສຸດ = ສະແດງ pinyin</span></div>
+  </div>
+
   <div class="grid g4" style="margin-top:14px">
     <div class="card stat"><b>${TOTAL_W.toLocaleString()}</b>ຄຳສັບ HSK</div>
     <div class="card stat"><b>${TOTAL_S}</b>ປະໂຫຍກໃຊ້ຈິງ</div>
@@ -549,6 +568,8 @@ function level(l) {
     <a class="tile" href="#/quiz/${l}/mix" style="border-color:var(--red)"><span class="ic">🌀</span><b>ປະສົມທຸກທັກສະ</b><span>ແນະນຳ — ຟັງ, ອ່ານ, ວັນນະຍຸດ, ສ້າງປະໂຫຍກ</span></a>
     <a class="tile" href="#/patterns/${l}" style="border-color:var(--gold)"><span class="ic">🧩</span><b>ສ້າງປະໂຫຍກ</b><span>${(PATTERNS[l] || []).length} ໂຄງສ້າງໄວຍາກອນ · ${DB[l].p.length} ປະໂຫຍກ</span></a>
     <a class="tile" href="#/dialogues/${l}"><span class="ic">💬</span><b>ບົດສົນທະນາ ແລະ ບົດອ່ານ</b><span>${(DIALOGUES[l] || []).length} ບົດ ພ້ອມຄຳຖາມຄວາມເຂົ້າໃຈ</span></a>
+    <a class="tile" href="#/listen/${l}" style="border-color:var(--red)"><span class="ic">🎧</span><b>ຟັງ ແລະ ຕອບ</b><span>ຟັງກ່ອນ ບໍ່ມີຕົວໜັງສື: ເຂົ້າໃຈ, ຕອບ, ພິມສິ່ງທີ່ໄດ້ຍິນ</span></a>
+    <a class="tile" href="#/type/${l}"><span class="ic">⌨️</span><b>ພິມພາສາຈີນ</b><span>ພິມ pinyin → ເລືອກຕົວອັກສອນ (ຄື WeChat)</span></a>
     ${Object.entries(QT).filter(([k]) => k !== 'build').map(([k, v]) => `<a class="tile" href="#/quiz/${l}/${k}"><span class="ic">${v.ic}</span><b>${v.name}</b><span>${v.sub}</span></a>`).join('')}
     <a class="tile" href="#/cards/${l}"><span class="ic">🃏</span><b>ບັດຄຳ</b><span>ເປີດບັດ ທ່ອງຈຳໄວ</span></a>
   </div>
@@ -566,8 +587,8 @@ function level(l) {
     const items = DB[l][tab].filter(it => !f || it.zh.includes(f) || strip(it.py).includes(strip(f)) || it.lo.includes(f) || it.en.toLowerCase().includes(f));
     list.innerHTML = items.slice(0, limit).map(it => `
       <div class="vitem ${isMastered(it.id) ? 'done' : ''}">
-        <div><span class="zh" style="${tab === 's' ? 'font-size:20px' : ''}">${esc(it.zh)}</span> <span class="py">${esc(it.py)}</span>
-        <div class="lo">${esc(it.lo)}</div><div class="en">${esc(it.en)}</div></div>
+        <div style="min-width:0">${tab === 's' ? `<span class="zh" style="font-size:20px">${zhText(it.zh, it.py)}</span>` : `<span class="zh seg" data-w="${esc(it.zh)}">${esc(it.zh)}</span>`} <span class="py">${esc(it.py)}</span>
+        <div class="lo">${esc(it.lo)}</div><div class="en">${esc(it.en)}</div>${tab === 'w' ? exampleLine(it.zh) : ''}</div>
         <div class="row" style="gap:6px">${sayBtns(it.zh)}${reportBtn(it)}</div>
       </div>`).join('') || '<div class="empty">ບໍ່ພົບ</div>';
     more.hidden = items.length <= limit;
@@ -579,11 +600,17 @@ function level(l) {
   $('[data-offline]').addEventListener('click', e => downloadLevel(l, e.currentTarget, $('[data-offst]')));
 }
 
+function exampleLine(w) {
+  const x = examplesOf(w, 1)[0];
+  return x ? `<div class="exline"><span class="zh">${esc(x.zh)}</span> <span class="small muted">${esc(x.lo)}</span> <button class="say sm" data-say="${esc(x.zh)}"${x.voice ? ` data-voice="${x.voice}"` : ''} aria-label="ຟັງຕົວຢ່າງ">🔊</button></div>` : '';
+}
 async function downloadLevel(l, btn, st) {
   if (!('caches' in window)) { st.textContent = 'ບຣາວເຊີນີ້ບໍ່ຮອງຮັບ'; return; }
   const texts = new Set([...itemsOf(l), ...DB[l].p].map(it => it.zh));
   (DIALOGUES[l] || []).forEach(d => d.lines.forEach(x => texts.add(x.zh)));
+  (BUSINESS[l] || []).forEach(d => d.lines.forEach(x => texts.add(x.zh)));
   const urls = [...texts].map(t => AUDIO.url(t));
+  [...(DIALOGUES[l] || []), ...(BUSINESS[l] || [])].forEach(d => d.lines.forEach(x => { if (x.who === 'B') urls.push(AUDIO.url(x.zh, 'm')); }));
   btn.disabled = true;
   const cache = await caches.open('clu-audio');
   let done = 0, fail = 0;
@@ -851,6 +878,461 @@ function grammarPractice(i, host) {
   next();
 }
 
+/* ================= understand · type · listen · business ================= */
+const BUSINESS = window.BUSINESS || {}, PHRASES = window.PHRASES || [];
+const DICT = new Map();
+LEVELS.forEach(l => DB[l].w.forEach(it => { if (!DICT.has(it.zh)) DICT.set(it.zh, it); }));
+const hasWord = w => DICT.has(w);
+const voiceOf = x => (x.who === 'B' ? 'm' : '');
+
+// every sentence the app has, so any word can show real examples
+let SENTS = null;
+function allSentences() {
+  if (SENTS) return SENTS;
+  const seen = new Set(); SENTS = [];
+  const add = (zh, py, lo, voice, lvl) => { if (!zh || !py || seen.has(zh) || [...C.hanOnly(zh)].length < 3) return; seen.add(zh); SENTS.push({ zh, py, lo, voice, lvl }); };
+  LEVELS.forEach(l => {
+    DB[l].s.forEach(it => add(it.zh, it.py, it.lo, '', l));
+    DB[l].p.forEach(it => add(it.zh, it.py, it.lo, '', l));
+    (DIALOGUES[l] || []).forEach(d => d.lines.forEach(x => add(x.zh, x.py, x.lo, voiceOf(x), l)));
+    (BUSINESS[l] || []).forEach(d => d.lines.forEach(x => add(x.zh, x.py, x.lo, voiceOf(x), l)));
+  });
+  return SENTS;
+}
+const examplesOf = (w, n = 3) => allSentences().filter(x => x.zh.includes(w)).sort((a, b) => a.zh.length - b.zh.length).slice(0, n);
+
+/* Chinese text you can tap word by word. Pinyin sits above the characters (toggle 拼 in the header).
+   When the sentence's own pinyin lines up, that exact pronunciation is used (tone changes included). */
+const segHTML = t => C.segment(t, hasWord).map(g => C.HAN.test(g.t)
+  ? `<span class="seg${g.w ? '' : ' unk'}" data-w="${esc(g.t)}">${esc(g.t)}</span>` : esc(g.t)).join('');
+function zhText(zh, py) {
+  const toks = py ? C.alignPinyin(zh, py) : null;
+  if (!toks) {
+    return `<span class="zt">${C.segment(zh, hasWord).map(g => {
+      if (!C.HAN.test(g.t)) return esc(g.t);
+      const it = DICT.get(g.t);
+      return `<ruby><span class="seg${it ? '' : ' unk'}" data-w="${esc(g.t)}">${esc(g.t)}</span><rt>${it ? esc(it.py) : ''}</rt></ruby>`;
+    }).join('')}</span>`;
+  }
+  const cs = [...zh]; let i = 0, out = '';
+  for (const tk of toks) {
+    while (i < cs.length && !C.HAN.test(cs[i])) out += esc(cs[i++]);
+    let need = [...tk.zh].length, chunk = '';
+    while (i < cs.length && need > 0) { if (C.HAN.test(cs[i])) need--; chunk += cs[i++]; }
+    out += `<ruby>${segHTML(chunk)}<rt>${esc(tk.py.toLowerCase())}</rt></ruby>`;
+  }
+  while (i < cs.length) out += esc(cs[i++]);
+  return `<span class="zt">${out}</span>`;
+}
+const applyPy = () => document.body.classList.toggle('py-on', S.settings.ruby !== false);
+
+function closeSheet() { $$('.sheet-bg').forEach(x => x.remove()); }
+function wordSheet(w) {
+  closeSheet();
+  const it = DICT.get(w);
+  const chars = [...w].length > 1 ? [...w].map(c => DICT.get(c)).filter(Boolean) : [];
+  const ex = examplesOf(w, 3);
+  const el = document.createElement('div'); el.className = 'sheet-bg';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(w)}">
+    <button class="sheet-x" aria-label="ປິດ">✕</button>
+    <div class="row" style="align-items:center;gap:14px;flex-wrap:nowrap"><div class="zh sheet-w">${esc(w)}</div>
+      <div style="flex:1;min-width:0">${it ? `<div class="py" style="font-size:20px">${esc(it.py)}</div><div style="font-size:18px">${esc(it.lo)}</div><div class="muted small">${esc(it.en)} · HSK ${it.lvl}</div>`
+        : '<div class="muted small">ບໍ່ມີໃນລາຍການຄຳສັບ HSK (ອາດເປັນຊື່ສະເພາະ ຫຼື ຄຳປະສົມ)</div>'}</div></div>
+    <div class="row" style="gap:6px;margin-top:8px">${sayBtns(w)}</div>
+    ${chars.length ? `<h3>ແຕ່ລະຕົວອັກສອນ</h3><div class="sheet-chars">${chars.map(c => `<button class="schar" data-w="${esc(c.zh)}"><span class="zh">${esc(c.zh)}</span><span class="py">${esc(c.py)}</span><span class="small">${esc(c.lo)}</span></button>`).join('')}</div>` : ''}
+    ${ex.length ? `<h3>ຕົວຢ່າງປະໂຫຍກ</h3>${ex.map(x => `<div class="sex"><div style="min-width:0"><div class="zh" style="font-size:18px">${zhText(x.zh, x.py)}</div><div class="small">${esc(x.lo)}</div></div><div class="row" style="gap:6px;flex:none">${sayBtns(x.zh, x.voice)}</div></div>`).join('')}` : ''}
+  </div>`;
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('.sheet-x')) closeSheet(); });
+  document.body.appendChild(el);
+  if (it) say(w);
+}
+document.addEventListener('click', e => {
+  const sg = e.target.closest('.seg, .schar');
+  if (sg && !sg.closest('.hid')) { e.stopPropagation(); wordSheet(sg.dataset.w); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ----- pinyin keyboard (works like WeChat / phone pinyin input) ----- */
+let IMEX = null;
+function imeIndex() {
+  if (IMEX) return IMEX;
+  IMEX = new Map();
+  DICT.forEach(it => { const k = C.plainPy(it.py); if (!k) return; if (!IMEX.has(k)) IMEX.set(k, []); IMEX.get(k).push(it); });
+  IMEX.forEach(list => list.sort((a, b) => a.lvl - b.lvl || a.zh.length - b.zh.length));
+  return IMEX;
+}
+const typeable = x => !!(x && x.zh && x.py && C.alignPinyin(x.zh, x.py));
+/* target {zh, py, lo}; opts {ask, prompt, onDone(ok, fb)} */
+function renderType(box, target, opts) {
+  const toks = C.alignPinyin(target.zh, target.py) || [{ zh: C.hanOnly(target.zh), py: target.py, plain: C.plainPy(target.py) }];
+  box.innerHTML = `
+    <div class="card prompt"><div class="ask">${opts.ask || 'ພິມເປັນພາສາຈີນ'}</div>${opts.prompt || ''}</div>
+    <div class="ime">
+      <div class="ime-out zh" data-out aria-live="polite"></div>
+      <div class="ime-cands" data-cands></div>
+      <input class="ime-in" data-in type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="ພິມ pinyin" placeholder="ພິມ pinyin ບໍ່ຕ້ອງໃສ່ວັນນະຍຸດ ເຊັ່ນ nihao">
+      <div class="row" style="margin-top:8px"><button class="btn" data-undo>⌫ ລຶບ</button><button class="btn" data-hint>💡 ຄຳໃບ້</button><button class="btn" data-give>👀 ເບິ່ງຄຳຕອບ</button></div>
+      <div class="small muted" data-hl style="margin-top:6px">ພິມ pinyin → ເລືອກຕົວອັກສອນ (ກົດເລກ 1–9 ຫຼື Space). ໃຊ້ຄີບອດຈີນຂອງໂທລະສັບກໍ່ໄດ້.</div>
+    </div>
+    <div class="fb"></div>`;
+  const out = $('[data-out]', box), cands = $('[data-cands]', box), inp = $('[data-in]', box), hl = $('[data-hl]', box), fb = $('.fb', box);
+  const done = []; let pos = 0, mistakes = 0, hints = 0, finished = false, list = [];
+  const drawOut = () => {
+    out.innerHTML = done.map(d => `<span class="${d.ok ? 'ok' : 'no'}">${esc(d.zh)}</span>`).join('') +
+      `<span class="rest">${toks.slice(pos).map(t => '＿'.repeat([...t.zh].length)).join('')}</span>`;
+  };
+  const drawCands = () => {
+    const buf = C.plainPy(inp.value);
+    list = [];
+    if (buf) {
+      for (let k = 1; k <= 4 && pos + k <= toks.length; k++) {
+        const seg = toks.slice(pos, pos + k), zh = seg.map(t => t.zh).join('');
+        if (seg.map(t => t.plain).join('') === buf) list.push({ zh, ok: true, k, lvl: (DICT.get(zh) || {}).lvl || 1 });
+      }
+      (imeIndex().get(buf) || []).forEach(it => { if (!list.some(c => c.zh === it.zh)) list.push({ zh: it.zh, ok: false, lvl: it.lvl }); });
+      list.sort((a, b) => a.lvl - b.lvl || [...a.zh].length - [...b.zh].length);
+      const right = list.find(c => c.ok);
+      list = list.slice(0, 9);
+      if (right && !list.includes(right)) list[8] = right;
+    }
+    cands.innerHTML = list.length ? list.map((c, i) => `<button class="cand" data-c="${i}"><small>${i + 1}</small><span>${esc(c.zh)}</span></button>`).join('')
+      : `<span class="small muted">${buf ? 'ບໍ່ມີຄຳທີ່ກົງກັນ — ກວດ pinyin ອີກຄັ້ງ' : 'ຕົວເລືອກຈະສະແດງຢູ່ນີ້'}</span>`;
+  };
+  const finish = (ok, gaveUp) => {
+    if (finished) return; finished = true;
+    inp.disabled = true; $$('button', $('.ime', box)).forEach(b => { b.disabled = true; });
+    if (gaveUp) out.innerHTML = `<span class="ok">${esc(C.hanOnly(target.zh))}</span>`;
+    out.classList.add(ok ? 'good' : 'bad');
+    opts.onDone(ok, fb);
+  };
+  const check = () => { if (pos === toks.length && done.every(d => d.ok)) finish(mistakes === 0 && hints === 0); };
+  const pick = i => {
+    const c = list[i]; if (!c || finished) return;
+    done.push(c);
+    if (c.ok) pos += c.k; else { mistakes++; hl.innerHTML = '<span class="fb-no">❌ ຕົວອັກສອນບໍ່ຖືກ — ກົດ ⌫ ແລ້ວເລືອກໃໝ່</span>'; }
+    inp.value = ''; drawCands(); drawOut(); check();
+  };
+  const undo = () => { const d = done.pop(); if (!d) return; if (d.ok) pos -= d.k; drawOut(); drawCands(); };
+  // a real Chinese keyboard puts characters straight into the box
+  const direct = () => {
+    const typed = C.hanOnly(inp.value); if (!typed) return false;
+    if (done.some(d => !d.ok)) { done.push({ zh: typed, ok: false }); mistakes++; inp.value = ''; drawOut(); drawCands(); return true; }
+    let acc = '', k = 0;
+    while (pos + k < toks.length && typed.startsWith(acc + toks[pos + k].zh)) { acc += toks[pos + k].zh; k++; }
+    if (acc === typed && k) { done.push({ zh: acc, ok: true, k }); pos += k; }
+    else if (!toks.slice(pos).map(t => t.zh).join('').startsWith(typed)) { done.push({ zh: typed, ok: false }); mistakes++; hl.innerHTML = '<span class="fb-no">❌ ບໍ່ຖືກ — ກົດ ⌫ ແລ້ວລອງໃໝ່</span>'; }
+    else return true; // part of a word: wait for the rest
+    inp.value = ''; drawOut(); drawCands(); check(); return true;
+  };
+  let composing = false;
+  inp.addEventListener('compositionstart', () => { composing = true; });
+  inp.addEventListener('compositionend', () => { composing = false; if (!direct()) drawCands(); });
+  inp.addEventListener('input', e => { if (composing || e.isComposing) return; if (!direct()) drawCands(); });
+  inp.addEventListener('keydown', e => {
+    if (composing || e.isComposing) return;
+    if (/^[1-9]$/.test(e.key) && list.length) { e.preventDefault(); pick(+e.key - 1); }
+    else if ((e.key === ' ' || e.key === 'Enter') && list.length) { e.preventDefault(); pick(0); }
+    else if (e.key === 'Backspace' && !inp.value) { e.preventDefault(); undo(); }
+  });
+  cands.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { pick(+b.dataset.c); inp.focus(); } });
+  $('[data-undo]', box).addEventListener('click', () => { undo(); inp.focus(); });
+  $('[data-hint]', box).addEventListener('click', () => {
+    if (finished) return; hints++;
+    hl.innerHTML = done.some(d => !d.ok) ? 'ລຶບຕົວສີແດງອອກກ່ອນ (⌫)' : `💡 ຕໍ່ໄປພິມ: <b style="font-size:18px">${esc(toks[pos].plain)}</b> <span class="py">(${esc(toks[pos].py)})</span>`;
+    inp.focus();
+  });
+  $('[data-give]', box).addEventListener('click', () => finish(false, true));
+  drawOut(); drawCands();
+  setTimeout(() => { if (document.body.contains(inp)) inp.focus({ preventScroll: true }); }, 60);
+}
+// answer + transcript after a typing / listening question
+const transcriptHTML = (x, voice) => `<div class="reveal"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px">
+  <div style="min-width:0"><div class="zh" style="font-size:22px">${zhText(x.zh, x.py)}</div><div style="margin-top:4px">${esc(x.lo)}</div></div>
+  <div class="row" style="flex:none;gap:6px">${sayBtns(x.zh, voice)}</div></div>
+  <div class="small muted" style="margin-top:4px">ແຕະຄຳໃດກໍ່ໄດ້ ເພື່ອເບິ່ງຄວາມໝາຍ ແລະ ຕົວຢ່າງ</div></div>`;
+function feedbackNext(fb, ok, x, voice, go) {
+  fb.innerHTML = `<div style="margin-top:12px" class="${ok ? 'fb-ok' : 'fb-no'}">${ok ? '✅ ຖືກຕ້ອງ!' : '📝 ຈື່ໄວ້:'}</div>${transcriptHTML(x, voice)}
+    <button class="btn primary block" style="margin-top:12px" data-next>ຕໍ່ໄປ → <span class="small" style="opacity:.7">(Enter)</span></button>`;
+  const next = () => { document.removeEventListener('keydown', onKey); go(); };
+  const onKey = e => { if (!document.body.contains(fb)) return document.removeEventListener('keydown', onKey); if (e.key === 'Enter') { e.preventDefault(); next(); } };
+  setTimeout(() => document.addEventListener('keydown', onKey), 300);
+  $('[data-next]', fb).addEventListener('click', next);
+  fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ----- typing practice ----- */
+function typeGuide() {
+  const lv = LEVELS.filter(isUnlocked);
+  app.innerHTML = `<h1>⌨️ ພິມພາສາຈີນ (ສົ່ງຂໍ້ຄວາມ WeChat)</h1>
+    <p>ທ່ານບໍ່ຈຳເປັນຕ້ອງຂຽນດ້ວຍມື. ຄົນຈີນເກືອບທຸກຄົນ <b>ພິມດ້ວຍ pinyin</b>: ພິມສຽງເປັນຕົວອັກສອນລາຕິນ → ໂທລະສັບສະເໜີຕົວອັກສອນຈີນ → ທ່ານເລືອກຕົວທີ່ຖືກ. ທັກສະທີ່ຕ້ອງຝຶກແມ່ນ: <b>ຮູ້ pinyin</b> ແລະ <b>ຈື່ໜ້າຕາຕົວອັກສອນ</b> ເພື່ອເລືອກໃຫ້ຖືກ.</p>
+    <div class="row"><a class="btn primary" href="#/type/biz">💼 ຝຶກພິມປະໂຫຍກທຸລະກິດ</a>${lv.map(l => `<a class="btn" href="#/type/${l}">HSK ${l}</a>`).join('')}</div>
+    <h2>ກົດ 6 ຂໍ້ຂອງການພິມ pinyin</h2>
+    <div class="card"><ol class="rules">
+      <li>ບໍ່ຕ້ອງໃສ່ວັນນະຍຸດ: 你好 → <code>nihao</code></li>
+      <li>ü ພິມເປັນ <code>v</code>: 女 → <code>nv</code>, 绿 → <code>lv</code></li>
+      <li>ເລືອກຕົວອັກສອນດ້ວຍຕົວເລກ ຫຼື Space (ຕົວທຳອິດ)</li>
+      <li>ພິມທັງຄຳ ຫຼື ທັງວະລີ ຈະໄດ້ຕົວເລືອກຖືກໄວກວ່າ: <code>xiexie</code> → 谢谢, <code>meiwenti</code> → 没问题</li>
+      <li>ພິມຫຍໍ້ໄດ້ (ຄີບອດຈິງ): <code>hd</code> → 好的, <code>xx</code> → 谢谢</li>
+      <li>ລະວັງຄຳສຽງດຽວກັນ: <code>shi</code> → 是 事 试 十 市… ຕ້ອງຈື່ຕົວອັກສອນເພື່ອເລືອກຖືກ — ນີ້ຄືສິ່ງທີ່ບົດຝຶກນີ້ສອນ</li>
+    </ol></div>
+    <h2>ຕິດຕັ້ງຄີບອດຈີນ</h2>
+    <div class="grid g2">
+      <div class="card"><h3>📱 Android (Gboard)</h3><p class="small">ຕັ້ງຄ່າ → ລະບົບ → ພາສາ ແລະ ການປ້ອນຂໍ້ມູນ → ແປ້ນພິມໜ້າຈໍ → Gboard → ພາສາ → ເພີ່ມ <b>中文（简体）</b> → ເລືອກ <b>拼音 (Pinyin)</b>. ເວລາພິມ ກົດ 🌐 ເພື່ອປ່ຽນພາສາ.</p></div>
+      <div class="card"><h3>🍎 iPhone / iPad</h3><p class="small">Settings → General → Keyboard → Keyboards → Add New Keyboard → <b>简体中文 Chinese, Simplified</b> → <b>拼音 – QWERTY</b>. ກົດ 🌐 ເພື່ອປ່ຽນ.</p></div>
+      <div class="card"><h3>💻 Windows</h3><p class="small">Settings → Time &amp; language → Language &amp; region → Add a language → <b>中文(中华人民共和国)</b>. ໄດ້ <b>Microsoft Pinyin</b> ອັດຕະໂນມັດ. ປ່ຽນດ້ວຍ <b>Win + Space</b>.</p></div>
+      <div class="card"><h3>💻 Mac</h3><p class="small">System Settings → Keyboard → Input Sources → Edit → + → <b>Chinese, Simplified</b> → <b>Pinyin – Simplified</b>. ປ່ຽນດ້ວຍ <b>Ctrl + Space</b> ຫຼື 🌐.</p></div>
+    </div>
+    <h2>ປະໂຫຍກທີ່ຕ້ອງຮູ້</h2>
+    ${PHRASES.map(g => `<h3>${esc(g.title)}</h3>${g.items.map(x => `<div class="vitem"><div><div class="zh" style="font-size:20px">${zhText(x.zh, x.py)}</div><div class="small"><code>${esc(C.plainPy(x.py))}</code> · ${esc(x.lo)}</div></div><div class="row" style="gap:6px">${sayBtns(x.zh)}</div></div>`).join('')}`).join('')}`;
+}
+function typePool(l) {
+  if (l === 'biz') {
+    const out = [];
+    LEVELS.forEach(lv => (BUSINESS[lv] || []).forEach(d => d.lines.forEach(x => out.push({ id: 't:' + x.zh, zh: x.zh, py: x.py, lo: x.lo, voice: voiceOf(x), lvl: lv }))));
+    PHRASES.forEach(g => g.items.forEach(x => out.push({ id: 't:' + x.zh, zh: x.zh, py: x.py, lo: x.lo, lvl: 1 })));
+    return out.filter(typeable);
+  }
+  l = +l;
+  const words = DB[l].w.filter(it => [...it.zh].length > 1 && typeable(it));
+  const sents = [...DB[l].s, ...DB[l].p, ...(DIALOGUES[l] || []).flatMap(d => d.lines.map(x => ({ id: 't:' + x.zh, zh: x.zh, py: x.py, lo: x.lo, voice: voiceOf(x), lvl: l })))]
+    .filter(x => typeable(x) && [...C.hanOnly(x.zh)].length <= 16);
+  return { words, sents };
+}
+function typeRun(l) {
+  if (l !== 'biz') { l = +l; if (!DB[l]) return typeGuide(); if (!isUnlocked(l)) return level(l); }
+  const P = typePool(l);
+  const qs = l === 'biz' ? shuffle(P).slice(0, 10) : shuffle([...pickWeighted(P.words, 4), ...shuffle(P.sents).slice(0, 6)]);
+  let i = 0, score = 0;
+  const back = l === 'biz' ? '#/biz' : `#/level/${l}`;
+  const show = () => {
+    if (i >= qs.length) {
+      app.innerHTML = `<div class="qwrap"><div class="card result"><div style="font-size:48px">⌨️</div><div class="lvl">${score}/${qs.length}</div>
+        <p>ພິມຖືກໂດຍບໍ່ໃຊ້ຄຳໃບ້</p><div class="row" style="justify-content:center"><button class="btn primary" data-again>🔁 ອີກຮອບ</button><a class="btn" href="#/type">ຄູ່ມືການພິມ</a><a class="btn" href="${back}">ກັບຄືນ</a></div></div></div>`;
+      $('[data-again]').addEventListener('click', () => typeRun(l));
+      return;
+    }
+    const x = qs[i], listenOnly = i % 2 === 1;
+    app.innerHTML = `<div class="qwrap">
+      <div class="qtop"><a href="${back}" class="muted" aria-label="ອອກ">✕</a><div class="bar"><i style="width:${i / qs.length * 100}%"></i></div><span class="qtag">${i + 1}/${qs.length}</span></div>
+      <div class="qtag" style="margin-bottom:8px">⌨️ ${listenOnly ? 'ຟັງແລ້ວພິມ' : 'ລາວ → ພິມພາສາຈີນ'} · ${l === 'biz' ? 'ທຸລະກິດ' : 'HSK ' + l}</div><div id="qbox"></div></div>`;
+    renderType($('#qbox'), x, {
+      ask: listenOnly ? 'ຟັງແລ້ວພິມສິ່ງທີ່ໄດ້ຍິນ' : 'ພິມປະໂຫຍກນີ້ເປັນພາສາຈີນ',
+      prompt: (listenOnly ? '' : `<div class="lo-big">${esc(x.lo)}</div>`) + playBig(x.zh, x.voice),
+      onDone: (ok, fb) => { if (BYID[x.id]) record(x.id, ok); if (ok) { score++; S.xp += 10; save(); } say(x.zh, false, x.voice); feedbackNext(fb, ok, x, x.voice, () => { i++; show(); }); }
+    });
+    say(x.zh, false, x.voice);
+  };
+  show();
+}
+
+/* ----- listen & respond: audio first, text only after answering ----- */
+function listenPool(l) {
+  const lv = l === 'biz' ? LEVELS : [+l];
+  const sents = [], pairs = [];
+  lv.forEach(L => {
+    const scen = [...(l === 'biz' ? [] : (DIALOGUES[L] || []).filter(d => d.type !== 'passage')), ...(BUSINESS[L] || [])];
+    if (l !== 'biz') { DB[L].s.forEach(it => sents.push(it)); DB[L].p.forEach(it => sents.push(it)); }
+    scen.forEach(d => d.lines.forEach((x, k) => {
+      sents.push({ id: 't:' + x.zh, zh: x.zh, py: x.py, lo: x.lo, voice: voiceOf(x) });
+      const y = d.lines[k + 1];
+      if (y && x.who !== '-' && y.who !== '-' && y.who !== x.who) pairs.push({ q: { ...x, voice: voiceOf(x) }, a: { ...y, voice: voiceOf(y) }, ask: /[？?]$/.test(x.zh) });
+    }));
+  });
+  return { sents, pairs };
+}
+function listenRun(l) {
+  if (l !== 'biz') { l = +l; if (!DB[l]) return levels(); if (!isUnlocked(l)) return level(l); }
+  const P = listenPool(l);
+  const pairs = shuffle(P.pairs).sort((a, b) => b.ask - a.ask);
+  const kinds = ['meaning', 'reply', 'type', 'meaning', 'reply', 'meaning', 'type', 'reply', 'meaning', 'reply'];
+  const usedS = new Set(); let pi = 0;
+  const pickS = filter => { const c = shuffle(P.sents).find(x => !usedS.has(x.zh) && filter(x)); if (c) usedS.add(c.zh); return c; };
+  const qs = kinds.map(k => {
+    if (k === 'reply' && pi < pairs.length) return { k, p: pairs[pi++] };
+    if (k === 'type') { const x = pickS(x => typeable(x) && [...C.hanOnly(x.zh)].length <= 10); if (x) return { k, x }; }
+    const x = pickS(() => true); return x ? { k: 'meaning', x } : null;
+  }).filter(Boolean);
+  let i = 0, score = 0;
+  const back = l === 'biz' ? '#/biz' : `#/level/${l}`;
+  const show = () => {
+    if (i >= qs.length) {
+      app.innerHTML = `<div class="qwrap"><div class="card result"><div style="font-size:48px">🎧</div><div class="lvl">${score}/${qs.length}</div>
+        <p>ຟັງທຸກມື້ — ເປັນວິທີດຽວທີ່ຈະຟັງຄົນຈີນເວົ້າເຂົ້າໃຈ</p><div class="row" style="justify-content:center"><button class="btn primary" data-again>🔁 ອີກຮອບ</button><a class="btn" href="${back}">ກັບຄືນ</a></div></div></div>`;
+      $('[data-again]').addEventListener('click', () => listenRun(l));
+      return;
+    }
+    const q = qs[i];
+    app.innerHTML = `<div class="qwrap">
+      <div class="qtop"><a href="${back}" class="muted" aria-label="ອອກ">✕</a><div class="bar"><i style="width:${i / qs.length * 100}%"></i></div><span class="qtag">${i + 1}/${qs.length}</span></div>
+      <div class="qtag" style="margin-bottom:8px">🎧 ${q.k === 'reply' ? 'ຟັງແລ້ວເລືອກຄຳຕອບ' : q.k === 'type' ? 'ຟັງແລ້ວພິມ' : 'ຟັງແລ້ວເຂົ້າໃຈ'} · ບໍ່ມີຕົວໜັງສືໃຫ້ເບິ່ງ</div><div id="qbox"></div></div>`;
+    const box = $('#qbox'), go = () => { i++; show(); };
+    const tally = (ok, id) => { if (ok) { score++; S.xp += 10; save(); } if (id && BYID[id]) record(id, ok); };
+    if (q.k === 'type') {
+      renderType(box, q.x, { ask: 'ຟັງແລ້ວພິມສິ່ງທີ່ໄດ້ຍິນ', prompt: playBig(q.x.zh, q.x.voice),
+        onDone: (ok, fb) => { tally(ok, q.x.id); feedbackNext(fb, ok, q.x, q.x.voice, go); } });
+      say(q.x.zh, false, q.x.voice); return;
+    }
+    if (q.k === 'reply') {
+      const { p } = q;
+      const wrong = shuffle(P.pairs.map(o => o.a).filter(a => a.zh !== p.a.zh && a.zh !== p.q.zh)).filter((a, j, arr) => arr.findIndex(b => b.zh === a.zh) === j).slice(0, 3);
+      renderChoices(box, { ask: 'ຄົນຈີນເວົ້າວ່າ… ທ່ານຈະຕອບແນວໃດ?', prompt: playBig(p.q.zh, p.q.voice), autoplay: p.q.zh, voice: p.q.voice, optClass: 'zh', speakOpts: true,
+        opts: shuffle([{ label: p.a.zh, ok: true }, ...wrong.map(a => ({ label: a.zh, ok: false }))]) }, {
+        onDone: (ok, fb) => {
+          tally(ok);
+          fb.innerHTML = `<div style="margin-top:12px" class="${ok ? 'fb-ok' : 'fb-no'}">${ok ? '✅ ຕອບໄດ້ຖືກ!' : '📝 ຄຳຕອບທີ່ເໝາະສົມ:'}</div>${transcriptHTML(p.q, p.q.voice)}${transcriptHTML(p.a, p.a.voice)}
+            <button class="btn primary block" style="margin-top:12px" data-next>ຕໍ່ໄປ →</button>`;
+          $('[data-next]', fb).addEventListener('click', go);
+        }
+      });
+      return;
+    }
+    const x = q.x;
+    const wrong = shuffle(P.sents.filter(o => o.lo !== x.lo)).map(o => o.lo).filter((v, j, a) => a.indexOf(v) === j).slice(0, 3);
+    renderChoices(box, { ask: 'ໄດ້ຍິນແລ້ວ ໝາຍຄວາມວ່າແນວໃດ?', prompt: playBig(x.zh, x.voice), autoplay: x.zh, voice: x.voice,
+      opts: shuffle([{ label: x.lo, ok: true }, ...wrong.map(w => ({ label: w, ok: false }))]) }, {
+      onDone: (ok, fb) => { tally(ok, x.id); feedbackNext(fb, ok, x, x.voice, go); }
+    });
+  };
+  show();
+}
+
+/* ----- business track: suppliers, contacts, dinners, CEOs ----- */
+const BIZ_CATS = [
+  ['daily', '💬', 'ສົ່ງຂໍ້ຄວາມປະຈຳວັນ', 'WeChat ກັບໝູ່ ແລະ ຄູ່ທຸລະກິດ'],
+  ['meet', '🤝', 'ພົບກັນ ແລະ ແນະນຳ', 'ນາມບັດ, ແນະນຳບໍລິສັດ'],
+  ['supplier', '🏭', 'ຜູ້ສະໜອງ ແລະ ການສັ່ງຊື້', 'ລາຄາ, ຕົວຢ່າງ, ຈ່າຍເງິນ, ຄຸນນະພາບ, ຂົນສົ່ງ'],
+  ['dinner', '🍷', 'ງານລ້ຽງ', 'ດື່ມອວຍພອນ, ລົມຫຼິ້ນ, ສ້າງສາຍສຳພັນ'],
+  ['ceo', '💼', 'ລົມກັບ CEO', 'ສະເໜີແນວຄິດ ແລະ ການຮ່ວມມື']
+];
+const bizList = () => LEVELS.flatMap(l => (BUSINESS[l] || []).map((d, i) => ({ d, l, i })));
+function bizIndex() {
+  const all = bizList(), doneN = all.filter(s => S.stats['b:' + s.l + ':' + s.i]).length;
+  app.innerHTML = `<h1>💼 ພາສາຈີນທຸລະກິດ</h1>
+    <p>ສະຖານະການຈິງ: ຕິດຕໍ່ຜູ້ສະໜອງ, ຕໍ່ລາຄາ, ສົ່ງຂໍ້ຄວາມ WeChat, ງານລ້ຽງ ແລະ ລົມກັບ CEO. ທ່ານແມ່ນ <b>B</b> — ຟັງ/ອ່ານ ແລ້ວ <b>ຕອບເອງ</b> (ພິມ, ເລືອກ ຫຼື ເວົ້າ).</p>
+    <div class="card"><div class="row" style="justify-content:space-between"><span>ສຳເລັດແລ້ວ</span><b>${doneN}/${all.length}</b></div><div class="bar" style="margin-top:6px"><i style="width:${pct(doneN, all.length)}%"></i></div></div>
+    <div class="grid g3" style="margin-top:12px">
+      <a class="tile" href="#/type/biz"><span class="ic">⌨️</span><b>ຝຶກພິມ</b><span>ພິມຂໍ້ຄວາມທຸລະກິດດ້ວຍ pinyin</span></a>
+      <a class="tile" href="#/listen/biz"><span class="ic">🎧</span><b>ຟັງ ແລະ ຕອບ</b><span>ຟັງກ່ອນ ບໍ່ເບິ່ງຕົວໜັງສື</span></a>
+      <a class="tile" href="#/type"><span class="ic">📲</span><b>ຄູ່ມືພິມ + ປະໂຫຍກສຳຄັນ</b><span>ຕິດຕັ້ງຄີບອດຈີນ, ຄຳຕອບ WeChat</span></a>
+    </div>
+    ${BIZ_CATS.map(([c, ic, name, sub]) => {
+      const items = all.filter(s => s.d.cat === c); if (!items.length) return '';
+      return `<h2>${ic} ${name}</h2><p class="small muted" style="margin-top:-6px">${sub}</p><div class="grid g2">${items.map(s => {
+        const st = S.stats['b:' + s.l + ':' + s.i];
+        return `<a class="card bizc" href="#/biz/${s.l}/${s.i}">${badge(s.l)}<div style="min-width:0"><div class="pill">${s.d.type === 'chat' ? '💬 ຂໍ້ຄວາມ' : '🗣 ສົນທະນາ'}</div>
+          <h3 class="zh" style="margin:4px 0 0">${esc(s.d.title)}</h3><div class="small">${esc(s.d.lo)}</div>${st ? `<div class="small fb-ok">✅ ${st.c}/${st.c + st.w}</div>` : ''}</div></a>`;
+      }).join('')}</div>`;
+    }).join('')}
+    <p class="small muted">ຄຳແປພາສາລາວຍັງລໍຖ້າການກວດສອບຈາກເຈົ້າຂອງພາສາ.</p>`;
+}
+const BIZ_MODES = [['type', '⌨️ ພິມ'], ['choose', '👆 ເລືອກ'], ['speak', '🎤 ເວົ້າ'], ['read', '📖 ອ່ານທັງໝົດ']];
+function bizPlay(l, i) {
+  l = +l; i = +i;
+  const d = (BUSINESS[l] || [])[i];
+  if (!d) return bizIndex();
+  const modes = BIZ_MODES.filter(m => m[0] !== 'speak' || SR_CLASS);
+  let mode = modes.some(m => m[0] === S.settings.bizMode) ? S.settings.bizMode : 'type';
+  const all = bizList(), at = all.findIndex(s => s.l === l && s.i === i), nxt = all[at + 1];
+  app.innerHTML = `<a href="#/biz" class="muted small">← ທຸລະກິດ</a>
+    <div class="row" style="margin-top:8px;flex-wrap:nowrap">${badge(l)}<div style="min-width:0"><h1 class="zh" style="margin:0">${esc(d.title)}</h1><div>${esc(d.lo)}</div></div></div>
+    <p class="small muted">${d.type === 'chat' ? '💬 ຂໍ້ຄວາມ WeChat' : '🗣 ການສົນທະນາ (ຟັງກ່ອນ, ຂໍ້ຄວາມຈະເຊື່ອງໄວ້ — ແຕະເພື່ອເບິ່ງ)'} · ທ່ານແມ່ນ <b>B</b> (ສີຂຽວ) · ແຕະຄຳໃດກໍ່ໄດ້ເພື່ອເບິ່ງຄວາມໝາຍ</p>
+    <div class="row modes" role="group" aria-label="ວິທີຕອບ">${modes.map(m => `<button class="btn ${m[0] === mode ? 'primary' : ''}" data-mode="${m[0]}">${m[1]}</button>`).join('')}</div>
+    <div class="chat" data-chat></div><div data-turn></div><div data-end></div>`;
+  $$('[data-mode]').forEach(b => b.addEventListener('click', () => { S.settings.bizMode = b.dataset.mode; save(); bizPlay(l, i); }));
+  const chat = $('[data-chat]'), turn = $('[data-turn]'), endBox = $('[data-end]');
+  let k = 0, right = 0, mine = 0;
+  const alive = () => document.body.contains(chat);
+  const bubble = (x, open) => {
+    const me = x.who === 'B', hide = d.type === 'dialog' && !me && !open;
+    const el = document.createElement('div');
+    el.className = `cb${me ? ' me' : ''}${hide ? ' hid' : ''}`;
+    el.innerHTML = `<div class="cbub"><div class="zh">${zhText(x.zh, x.py)}</div><div class="lo small">${esc(x.lo)}</div>
+      <div class="row" style="gap:6px;margin-top:6px">${sayBtns(x.zh, voiceOf(x))}<button class="say" data-tr title="ແປເປັນລາວ" aria-label="ແປເປັນລາວ">ລາວ</button></div>
+      ${hide ? '<div class="small muted tapshow">👆 ແຕະເພື່ອເບິ່ງຂໍ້ຄວາມ</div>' : ''}</div>`;
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-tr]')) { e.stopPropagation(); el.classList.add('tr'); el.classList.remove('hid'); return; }
+      if (el.classList.contains('hid') && !e.target.closest('[data-say]')) { e.stopPropagation(); el.classList.remove('hid'); }
+    }, true);
+    chat.appendChild(el);
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  const step = async () => {
+    if (!alive()) return;
+    if (k >= d.lines.length) return end();
+    const x = d.lines[k];
+    if (x.who === 'B') return yourTurn(x);
+    bubble(x, false);
+    await say(x.zh, false, voiceOf(x));
+    k++; setTimeout(step, 450);
+  };
+  const yourTurn = x => {
+    mine++;
+    turn.innerHTML = `<div class="card yt"><div class="small muted">ຕາທ່ານ — ຕອບເປັນພາສາຈີນວ່າ:</div><div class="lo-big" style="font-size:19px">“${esc(x.lo)}”</div><div data-ans></div></div>`;
+    turn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const box = $('[data-ans]', turn);
+    const finish = ok => {
+      if (ok) right++;
+      turn.innerHTML = ''; bubble(x, true);
+      say(x.zh, false, 'm').then(() => { k++; setTimeout(step, 350); });
+    };
+    const cont = (ok, fb, extra = '') => {
+      fb.innerHTML = `<div style="margin-top:10px" class="${ok ? 'fb-ok' : 'fb-no'}">${ok ? '✅ ດີຫຼາຍ!' : '📝 ຄຳຕອບ:'}</div>${extra}${ok ? '' : transcriptHTML(x, 'm')}
+        <button class="btn primary block" style="margin-top:10px" data-go>ສົ່ງຂໍ້ຄວາມ →</button>`;
+      $('[data-go]', fb).addEventListener('click', () => finish(ok));
+    };
+    if (mode === 'type') return renderType(box, x, { ask: '⌨️ ພິມຄຳຕອບ', prompt: '', onDone: (ok, fb) => cont(ok, fb) });
+    if (mode === 'choose') {
+      const others = shuffle([...d.lines.filter(y => y.who === 'B' && y.zh !== x.zh), ...all.filter(s => s.l === l && s.i !== i).flatMap(s => s.d.lines.filter(y => y.who === 'B'))])
+        .filter((y, j, a) => a.findIndex(z => z.zh === y.zh) === j).slice(0, 2);
+      return renderChoices(box, { ask: '👆 ເລືອກຄຳຕອບທີ່ຖືກ', prompt: '', optClass: 'zh', speakOpts: true,
+        opts: shuffle([{ label: x.zh, ok: true }, ...others.map(y => ({ label: y.zh, ok: false }))]) }, { onDone: (ok, fb) => cont(ok, fb) });
+    }
+    // speak: say it in Chinese, Chrome checks the characters
+    box.innerHTML = `<div class="row" style="justify-content:center;margin-top:10px"><button class="mic" aria-label="ເວົ້າ">🎤</button></div>
+      <div class="small muted" data-st style="text-align:center;margin-top:6px">ກົດ 🎤 ແລ້ວເວົ້າເປັນພາສາຈີນ</div>
+      <div class="row" style="justify-content:center;margin-top:8px"><button class="btn" data-peek>💡 ເບິ່ງພາສາຈີນ</button><button class="btn" data-skip>ຂ້າມ</button></div><div class="fb"></div>`;
+    let tries = 0, peeked = false;
+    const st = $('[data-st]', box), mic = $('.mic', box), fb = $('.fb', box);
+    $('[data-peek]', box).addEventListener('click', e => { peeked = true; e.currentTarget.outerHTML = `<div style="width:100%">${transcriptHTML(x, 'm')}</div>`; });
+    $('[data-skip]', box).addEventListener('click', () => cont(false, fb));
+    mic.addEventListener('click', async () => {
+      if (mic.classList.contains('rec')) return;
+      AUDIO.stop(); mic.classList.add('rec'); st.textContent = 'ກຳລັງຟັງ… ເວົ້າໄດ້ເລີຍ';
+      try {
+        const alts = await recognize(); tries++;
+        const score = Math.max(...alts.map(a => C.similarity(x.zh, a)));
+        const ok = score >= 0.7;
+        st.innerHTML = `${Math.round(score * 100)}% — ລະບົບໄດ້ຍິນ: <span class="zh">${esc(alts[0] || '')}</span>`;
+        if (ok || tries >= 3) { mic.disabled = true; cont(ok && !peeked, fb); }
+        else st.innerHTML += '<br>ລອງອີກຄັ້ງ (ກົດ 💡 ຖ້າຕ້ອງການຊ່ວຍ)';
+      } catch (err) { st.textContent = err === 'not-allowed' ? 'ກະລຸນາອະນຸຍາດໃຫ້ໃຊ້ໄມໂຄຣໂຟນ' : err === 'network' ? 'ຕ້ອງໃຊ້ອິນເຕີເນັດ' : 'ບໍ່ໄດ້ຍິນສຽງ — ລອງໃໝ່'; }
+      finally { mic.classList.remove('rec'); }
+    });
+  };
+  const end = () => {
+    if (mine && mode !== 'read') { S.stats['b:' + l + ':' + i] = { t: Date.now(), c: right, w: mine - right }; S.xp += right * 10; save(); }
+    endBox.innerHTML = `${mode !== 'read' ? `<div class="card result"><div class="lvl">${right}/${mine}</div><p>ຕອບໄດ້ຖືກ</p></div>` : ''}
+      ${(d.tips || []).map(t => `<div class="tip">💡 ${esc(t)}</div>`).join('')}
+      ${d.qs.length ? '<h2>ຄຳຖາມຄວາມເຂົ້າໃຈ</h2><div data-q></div>' : ''}
+      <div class="row" style="margin-top:14px"><button class="btn" data-again>🔁 ອີກຄັ້ງ</button>${nxt ? `<a class="btn primary" href="#/biz/${nxt.l}/${nxt.i}">ບົດຕໍ່ໄປ →</a>` : ''}<a class="btn" href="#/biz">ທຸກບົດ</a></div>`;
+    $('[data-again]', endBox).addEventListener('click', () => bizPlay(l, i));
+    const qbox = $('[data-q]', endBox); let qi = 0;
+    const nextQ = () => {
+      if (!qbox || qi >= d.qs.length) { if (qbox) qbox.innerHTML = '<div class="small fb-ok">✅ ສຳເລັດ</div>'; return; }
+      const sub = document.createElement('div'); qbox.innerHTML = ''; qbox.appendChild(sub);
+      renderChoices(sub, dialogQ(d, d.qs[qi]), { onDone: (ok, fb) => { if (ok) { S.xp += 5; save(); } fb.innerHTML = '<button class="btn primary block" style="margin-top:10px" data-n>ຕໍ່ໄປ →</button>'; $('[data-n]', fb).addEventListener('click', () => { qi++; nextQ(); }); } });
+    };
+    nextQ();
+    endBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  if (mode === 'read') { d.lines.forEach(x => bubble(x, true)); turn.innerHTML = `<button class="btn primary" data-all>▶️ ຟັງທັງໝົດ</button> <button class="btn" data-allf>⚡ ຄວາມໄວຄົນຈີນ</button>`;
+    const playAll = async sp => { for (const x of d.lines) { if (!alive()) break; await say(x.zh, sp, voiceOf(x)); await new Promise(r => setTimeout(r, 300)); } };
+    $('[data-all]', turn).addEventListener('click', () => playAll(false)); $('[data-allf]', turn).addEventListener('click', () => playAll(1.25));
+    return end();
+  }
+  step();
+}
+
 /* ----- dialogues & passages ----- */
 function dialogues(l) {
   l = +l; if (!DB[l]) return levels();
@@ -871,13 +1353,18 @@ function dialog(l, i) {
   if (!isUnlocked(l)) return level(l);
   app.innerHTML = `<a href="#/dialogues/${l}" class="muted small">← ບົດສົນທະນາ HSK ${l}</a>
     <h1 class="zh">${esc(d.title)}</h1><p>${esc(d.lo)}</p>
-    <div class="row"><button class="btn primary" data-all>▶️ ຟັງທັງໝົດ</button><button class="btn" data-all-slow>🐢 ຟັງຊ້າໆ</button>
-      <label class="btn"><input type="checkbox" data-hzh> ເຊື່ອງຕົວອັກສອນ (ຝຶກຟັງ)</label><label class="btn"><input type="checkbox" data-hlo checked> ສະແດງພາສາລາວ</label></div>
-    <div class="dlg">${d.lines.map((x, k) => `<div class="dl ${x.who === 'B' ? 'b' : ''} ${x.who === '-' ? 'n' : ''}" data-k="${k}">
-      ${x.who !== '-' ? `<div class="who">${esc(x.who)}</div>` : ''}<div class="bub"><div class="zh">${esc(x.zh)}</div><div class="py">${esc(x.py)}</div><div class="lo">${esc(x.lo)}</div>
-      <div class="row" style="gap:6px;margin-top:4px">${sayBtns(x.zh)}</div></div></div>`).join('')}</div>
+    <div class="tip">🎧 <b>ຟັງກ່ອນ:</b> ຟັງທັງໝົດ 2–3 ເທື່ອ ໂດຍບໍ່ເບິ່ງຕົວໜັງສື, ຕອບຄຳຖາມ, ແລ້ວຈຶ່ງແຕະແຕ່ລະປະໂຫຍກເພື່ອກວດ.</div>
+    <div class="row"><button class="btn primary" data-all>▶️ ຟັງທັງໝົດ</button><button class="btn" data-all-slow>🐢 ຊ້າ</button><button class="btn" data-all-fast>⚡ ຄວາມໄວຄົນຈີນ</button>
+      <label class="btn"><input type="checkbox" data-hzh ${d.type === 'passage' ? '' : 'checked'}> ເຊື່ອງຕົວໜັງສື</label><label class="btn"><input type="checkbox" data-hlo> ສະແດງພາສາລາວ</label></div>
+    <div class="dlg ${d.type === 'passage' ? '' : 'hidezh'} hidelo">${d.lines.map((x, k) => `<div class="dl ${x.who === 'B' ? 'b' : ''} ${x.who === '-' ? 'n' : ''}" data-k="${k}">
+      ${x.who !== '-' ? `<div class="who">${esc(x.who)}</div>` : ''}<div class="bub"><div class="zh">${zhText(x.zh, x.py)}</div><div class="py">${esc(x.py)}</div><div class="lo">${esc(x.lo)}</div>
+      <div class="row" style="gap:6px;margin-top:4px">${sayBtns(x.zh, voiceOf(x))}</div></div></div>`).join('')}</div>
     <h2>ຄຳຖາມຄວາມເຂົ້າໃຈ</h2><div id="dq"></div>`;
   const wrap = $('.dlg');
+  // listen-first: hidden text is revealed per line by tapping it
+  $$('.dl', wrap).forEach(el => el.addEventListener('click', e => {
+    if (wrap.classList.contains('hidezh') && !el.classList.contains('show') && !e.target.closest('[data-say]')) { e.stopPropagation(); el.classList.add('show'); }
+  }, true));
   $('[data-hzh]').addEventListener('change', e => wrap.classList.toggle('hidezh', e.target.checked));
   $('[data-hlo]').addEventListener('change', e => wrap.classList.toggle('hidelo', !e.target.checked));
   let playing = 0;
@@ -885,13 +1372,14 @@ function dialog(l, i) {
     const me = ++playing;
     for (let k = 0; k < d.lines.length && me === playing && document.body.contains(wrap); k++) {
       $$('.dl', wrap).forEach(x => x.classList.toggle('now', +x.dataset.k === k));
-      await say(d.lines[k].zh, slow);
+      await say(d.lines[k].zh, slow, voiceOf(d.lines[k]));
       await new Promise(r => setTimeout(r, 350));
     }
     $$('.dl', wrap).forEach(x => x.classList.remove('now'));
   };
   $('[data-all]').addEventListener('click', () => playAll(false));
   $('[data-all-slow]').addEventListener('click', () => playAll(true));
+  $('[data-all-fast]').addEventListener('click', () => playAll(1.25));
   let qi = 0, right = 0;
   const box = $('#dq');
   const nextQ = () => {
@@ -960,7 +1448,7 @@ function runExam(l) {
     const d = q.d, isP = d.type === 'passage';
     $('#ctx').innerHTML = `<div class="card"><div class="small muted">${isP ? '📰 ອ່ານບົດຄວາມ' : '🎧 ຟັງບົດສົນທະນາ (ຟັງໄດ້ຫຼາຍເທື່ອ)'}</div>
       ${isP ? d.lines.map(x => `<p class="zh" style="font-size:19px;margin:6px 0">${esc(x.zh)}</p>`).join('') : ''}<button class="btn primary" data-play>▶️ ຟັງ</button></div>`;
-    const play = async () => { for (const x of d.lines) { if (!document.body.contains(box)) break; await say(x.zh); await new Promise(r => setTimeout(r, 300)); } };
+    const play = async () => { for (const x of d.lines) { if (!document.body.contains(box)) break; await say(x.zh, false, voiceOf(x)); await new Promise(r => setTimeout(r, 300)); } };
     $('[data-play]').addEventListener('click', play);
     renderChoices(box, dialogQ(d, q.q), { allowSkip: true, onDone: ok => done(ok) });
   };
@@ -1271,18 +1759,28 @@ function report() {
 }
 
 /* ---------------- router ---------------- */
-const routes = { '': home, test: placement, levels, grammar: (i) => (i === undefined || i === '' ? grammarIndex() : grammarLesson(i)), level, quiz, cards, patterns, build, dialogues, dialog, exam, pinyin, review, settings, privacy, report };
+const routes = { '': home, test: placement, levels,
+  biz: (l, i) => (l === undefined || l === '' ? bizIndex() : bizPlay(l, i)),
+  type: l => (l === undefined || l === '' ? typeGuide() : typeRun(l)),
+  listen: l => listenRun(l === undefined || l === '' ? maxUnlocked() : l), grammar: (i) => (i === undefined || i === '' ? grammarIndex() : grammarLesson(i)), level, quiz, cards, patterns, build, dialogues, dialog, exam, pinyin, review, settings, privacy, report };
 function router() {
-  AUDIO.stop();
+  AUDIO.stop(); closeSheet();
   const [r, ...args] = location.hash.replace(/^#\/?/, '').split('/');
   try { (routes[r] || home)(...args); } catch (e) { logError(e.message, e.stack); app.innerHTML = `<div class="empty"><h2>ເກີດຂໍ້ຜິດພາດ</h2><a class="btn" href="#/report">ແຈ້ງບັນຫາ</a> <a class="btn" href="#/">ໜ້າຫຼັກ</a></div>`; }
   window.scrollTo(0, 0);
   $$('nav a').forEach(a => {
     const h = a.getAttribute('href').replace('#/', '');
-    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar'));
+    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar') || (h === 'biz' && ['biz', 'type'].includes(r)));
   });
 }
 addEventListener('hashchange', router);
+applyPy();
+const pyBtn = $('#pytog');
+if (pyBtn) {
+  const sync = () => { pyBtn.classList.toggle('on', S.settings.ruby !== false); pyBtn.setAttribute('aria-pressed', S.settings.ruby !== false); };
+  pyBtn.addEventListener('click', () => { S.settings.ruby = S.settings.ruby === false; save(); applyPy(); sync(); });
+  sync();
+}
 router();
 
 /* ---------------- offline (PWA) ---------------- */
