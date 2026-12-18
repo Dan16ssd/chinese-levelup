@@ -502,8 +502,14 @@ function home() {
 
   ${due ? `<a class="card due" href="#/quiz/due/mix"><div style="font-size:34px">📅</div><div style="flex:1"><h3 style="margin:0">ທົບທວນມື້ນີ້: ${due} ລາຍການ</h3><div class="small muted">ລະບົບທົບທວນແບບເວັ້ນໄລຍະ — ທົບທວນກ່ອນລືມ ຈື່ໄດ້ດົນ</div></div><span class="btn primary">ເລີ່ມ →</span></a>` : ''}
 
+  <div class="grid g2" style="margin-top:14px">
+    <a class="card exam-cta" href="#/hw/${cur}/${hwNext(cur)}" style="margin:0"><div style="font-size:34px">📝</div><div style="flex:1"><h3 style="margin:0">ການບ້ານມື້ນີ້</h3>
+      <div class="small muted">HSK ${cur} · ບົດທີ ${hwNext(cur)}/${hwDays(cur)} · ~${hwMinutes(cur)} ນາທີ · ທັງໝົດ ${hwTotal()} ບົດ</div></div><span class="btn primary">ເລີ່ມ</span></a>
+    <a class="card exam-cta" href="#/fast" style="margin:0"><div style="font-size:34px">🚀</div><div style="flex:1"><h3 style="margin:0">ເສັ້ນທາງໄວທີ່ສຸດ</h3>
+      <div class="small muted">7 ຂັ້ນຕອນ + ແຜນ 30/60 ນາທີຕໍ່ມື້ ເພື່ອເຂົ້າໃຈພາສາຈີນໄວ</div></div><span class="btn">ອ່ານ</span></a>
+  </div>
   <a class="card exam-cta" href="#/biz" style="margin-top:14px"><div style="font-size:34px">💼</div><div style="flex:1"><h3 style="margin:0">ພາສາຈີນທຸລະກິດ</h3>
-    <div class="small muted">ຜູ້ສະໜອງ, ຕໍ່ລາຄາ, ສົ່ງຂໍ້ຄວາມ WeChat, ງານລ້ຽງ ແລະ ລົມກັບ CEO — ທ່ານຕອບເອງ (ພິມ / ເລືອກ / ເວົ້າ)</div></div><span class="btn primary">ເລີ່ມ</span></a>
+    <div class="small muted">ໂຊລາ ແລະ ວັດສະດຸກໍ່ສ້າງຈາກກວາງໂຈ່ວ, ຜູ້ສະໜອງ, ຕໍ່ລາຄາ, ສົ່ງຂໍ້ຄວາມ WeChat, ງານລ້ຽງ ແລະ ລົມກັບ CEO — ທ່ານຕອບເອງ (ພິມ / ເລືອກ / ເວົ້າ)</div></div><span class="btn primary">ເລີ່ມ</span></a>
   <div class="grid g3" style="margin-top:10px">
     <a class="tile" href="#/listen/${cur}"><span class="ic">🎧</span><b>ຟັງ ແລະ ຕອບ</b><span>ຟັງກ່ອນ ບໍ່ມີຕົວໜັງສື — ຝຶກຫູໃຫ້ເຂົ້າໃຈຄົນຈີນ</span></a>
     <a class="tile" href="#/type"><span class="ic">⌨️</span><b>ພິມພາສາຈີນ</b><span>ຕິດຕັ້ງຄີບອດ + ຝຶກພິມ pinyin ຄື WeChat</span></a>
@@ -565,6 +571,7 @@ function level(l) {
 
   <h2>ຝຶກຫັດ</h2>
   <div class="grid g3">
+    <a class="tile" href="#/hw/${l}/${hwNext(l)}" style="border-color:var(--red)"><span class="ic">📝</span><b>ການບ້ານ</b><span>${hwDays(l)} ບົດ · ສຳເລັດ ${hwCount(l)} · ຕໍ່ໄປ: ບົດທີ ${hwNext(l)}</span></a>
     <a class="tile" href="#/quiz/${l}/mix" style="border-color:var(--red)"><span class="ic">🌀</span><b>ປະສົມທຸກທັກສະ</b><span>ແນະນຳ — ຟັງ, ອ່ານ, ວັນນະຍຸດ, ສ້າງປະໂຫຍກ</span></a>
     <a class="tile" href="#/patterns/${l}" style="border-color:var(--gold)"><span class="ic">🧩</span><b>ສ້າງປະໂຫຍກ</b><span>${(PATTERNS[l] || []).length} ໂຄງສ້າງໄວຍາກອນ · ${DB[l].p.length} ປະໂຫຍກ</span></a>
     <a class="tile" href="#/dialogues/${l}"><span class="ic">💬</span><b>ບົດສົນທະນາ ແລະ ບົດອ່ານ</b><span>${(DIALOGUES[l] || []).length} ບົດ ພ້ອມຄຳຖາມຄວາມເຂົ້າໃຈ</span></a>
@@ -1198,6 +1205,7 @@ function listenRun(l) {
 
 /* ----- business track: suppliers, contacts, dinners, CEOs ----- */
 const BIZ_CATS = [
+  ['mytrade', '☀️', 'ສິນຄ້າຂອງທ່ານ: ໂຊລາ ແລະ ວັດສະດຸກໍ່ສ້າງ', 'ກວາງໂຈ່ວ & ຝອຊານ, ງານກວາງໂຈ່ວ, ລາຄາຕໍ່ວັດ/ຕໍ່ໂຕນ, ໃບຢັ້ງຢືນ, ຂົນສົ່ງໄປລາວ, ຕົວແທນຜູ້ດຽວ'],
   ['daily', '💬', 'ສົ່ງຂໍ້ຄວາມປະຈຳວັນ', 'WeChat ກັບໝູ່ ແລະ ຄູ່ທຸລະກິດ'],
   ['meet', '🤝', 'ພົບກັນ ແລະ ແນະນຳ', 'ນາມບັດ, ແນະນຳບໍລິສັດ'],
   ['supplier', '🏭', 'ຜູ້ສະໜອງ ແລະ ການສັ່ງຊື້', 'ລາຄາ, ຕົວຢ່າງ, ຈ່າຍເງິນ, ຄຸນນະພາບ, ຂົນສົ່ງ'],
@@ -1759,7 +1767,248 @@ function report() {
 }
 
 /* ---------------- router ---------------- */
-const routes = { '': home, test: placement, levels,
+/* ----- homework: every HSK word, a few per day, practised with every skill ----- */
+const HW_SIZE = { 1: 8, 2: 8, 3: 10, 4: 12, 5: 15, 6: 20 };
+const hwDays = l => Math.ceil(DB[l].w.length / HW_SIZE[l]);
+const hwTotal = () => LEVELS.reduce((a, l) => a + hwDays(l), 0);
+const hwWords = (l, n) => DB[l].w.slice((n - 1) * HW_SIZE[l], n * HW_SIZE[l]);
+const hwKey = (l, n) => l + ':' + n;
+const hwRes = (l, n) => (S.hw || {})[hwKey(l, n)];
+const hwDone = (l, n) => { const r = hwRes(l, n); return !!r && r.c / r.n >= 0.8; };
+const hwNext = l => { for (let n = 1; n <= hwDays(l); n++) if (!hwDone(l, n)) return n; return hwDays(l); };
+const hwCount = l => { let c = 0; for (let n = 1; n <= hwDays(l); n++) if (hwDone(l, n)) c++; return c; };
+const hwMinutes = l => Math.round((HW_SIZE[l] + 10) / 2) + 10;
+// same homework every time you open the same day (seeded shuffle)
+const seeded = (arr, seed) => { let s = seed; const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) & 0x7fffffff; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function hwPlan(l, n) {
+  const words = hwWords(l, n), seed = l * 1000 + n;
+  const has = x => words.some(w => x.zh.includes(w.zh));
+  const lower = LEVELS.filter(L => L <= l);
+  const pick = (list, fallback, k) => {
+    const a = seeded(list, seed);
+    if (a.length < k) a.push(...seeded(fallback.filter(x => !a.includes(x)), seed + 7));
+    return a.slice(0, k);
+  };
+  const sents = pick(lower.flatMap(L => DB[L].s).filter(has), DB[l].s, 3);
+  const pats = pick(lower.flatMap(L => DB[L].p).filter(has), DB[l].p, 2);
+  const cycle = ['listen', 'read', 'lao2zh', 'listenzh', 'tone'];
+  const steps = words.map((w, k) => {
+    const vt = validTypes(w).filter(t => t !== 'speak');
+    return { kind: 'mc', it: w, t: [cycle[k % cycle.length], ...cycle].find(t => vt.includes(t)) || vt[0] };
+  });
+  pats.forEach(it => steps.push({ kind: 'build', it }));
+  sents.forEach(it => steps.push({ kind: 'mc', it, t: 'listen' }));
+  const tw = words.filter(w => [...w.zh].length > 1 && typeable(w));
+  [...seeded(tw.length ? tw : words.filter(typeable), seed).slice(0, 2), ...sents.filter(typeable).slice(0, 1)]
+    .forEach(it => steps.push({ kind: 'type', it }));
+  steps.push({ kind: 'speak', it: words[seed % words.length] });
+  if (sents[0]) steps.push({ kind: 'speak', it: sents[0] });
+  return { words, steps, sents };
+}
+
+const HW_TASKS = {
+  1: ['ອ່ານຄຳສັບມື້ນີ້ອອກສຽງດັງໆ 3 ຮອບ — ຟັງ 🔊 ກ່ອນທຸກຄັ້ງ ແລ້ວເວົ້າຕາມ.',
+      'ຕິດກະດາດນ້ອຍຂຽນຄຳ {w} ໄວ້ໃສ່ສິ່ງຂອງໃນເຮືອນ ຫຼື ໂຕະເຮັດວຽກ.',
+      'ສົ່ງ WeChat ຫາຄົນຈີນ 1 ຄົນ: 你好！ ຫຼື 在吗？ ແລ້ວຕອບກັບດ້ວຍ 好的 / 谢谢.',
+      'ນັບເລກ 1–100 ເປັນພາສາຈີນ ຕອນຍ່າງ ຫຼື ຂັບລົດ.'],
+  2: ['ເລົ່າມື້ຂອງທ່ານ (ຕື່ນ, ກິນ, ເຮັດວຽກ) 5 ປະໂຫຍກເປັນສຽງ — ອັດໃສ່ໂທລະສັບແລ້ວຟັງຄືນ.',
+      'ຖາມຄົນຈີນ 1 ຄຳຖາມທາງ WeChat ໂດຍໃຊ້ 吗 ຫຼື 什么.',
+      'ສ້າງ 3 ປະໂຫຍກດ້ວຍ {w} ແລ້ວອ່ານອອກສຽງ.',
+      'ບອກເວລາ ແລະ ວັນທີມື້ນີ້ເປັນພາສາຈີນ ທຸກເທື່ອທີ່ເບິ່ງໂມງ.'],
+  3: ['ພິມຂໍ້ຄວາມ WeChat 3 ຂໍ້ຄວາມໂດຍໃຊ້ {w} — ສົ່ງໃຫ້ໝູ່ ຫຼື ສົ່ງໃຫ້ຕົວເອງ (文件传输助手).',
+      'ສົ່ງສຽງ (voice message) 20 ວິນາທີ ແນະນຳຕົວເອງ ແລະ ບໍລິສັດ ໃຫ້ຄູ່ຄ້າຈີນ ຫຼື ໝູ່.',
+      'ຟັງເພງຈີນ 1 ເພງ ແລ້ວຊອກຫາຄຳທີ່ຮູ້ຈັກ.',
+      'ອະທິບາຍສິນຄ້າ 1 ຢ່າງຂອງທ່ານ (ຂະໜາດ, ສີ, ລາຄາ) ເປັນພາສາຈີນ 3 ປະໂຫຍກ.'],
+  4: ['ພິມຂໍ້ຄວາມຖາມລາຄາ ຫຼື ຂໍຕົວຢ່າງ ຫາຜູ້ສະໜອງ 1 ຂໍ້ຄວາມ ໃຊ້ຢ່າງໜ້ອຍ 1 ຄຳ: {w}.',
+      'ເບິ່ງວິດີໂອຈີນສັ້ນ (抖音 Douyin) ກ່ຽວກັບໂຊລາ ຫຼື ວັດສະດຸກໍ່ສ້າງ 10 ນາທີ ແລ້ວຈົດຄຳທີ່ໄດ້ຍິນ 5 ຄຳ.',
+      'ອ່ານໜ້າເວັບ 1688.com ຂອງສິນຄ້າທີ່ທ່ານນຳເຂົ້າ — ແຕະ/ກັອບປີ້ຄຳທີ່ບໍ່ຮູ້ ແລ້ວຮຽນ 5 ຄຳ.',
+      'ໂທສຽງ 3 ນາທີ ກັບຄົນຈີນ ຫຼື ອັດສຽງເລົ່າວຽກມື້ນີ້ 1 ນາທີ.'],
+  5: ['ເບິ່ງຂ່າວ ຫຼື ວິດີໂອທຸລະກິດຈີນ 15 ນາທີ ແບບບໍ່ມີຄຳແປ — ສະຫຼຸບເປັນພາສາຈີນ 3 ປະໂຫຍກ.',
+      'ຕໍ່ລາຄາ ຫຼື ຖາມກຳນົດສົ່ງສິນຄ້າ ກັບຜູ້ສະໜອງທາງ WeChat ໂດຍບໍ່ໃຊ້ແອັບແປພາສາ.',
+      'ກຽມຄຳອວຍພອນ (敬酒词) 2 ປະໂຫຍກສຳລັບງານລ້ຽງ ແລ້ວທ່ອງໃຫ້ຄ່ອງ.',
+      'ໃຊ້ {w} ອະທິບາຍຕະຫຼາດລາວໃຫ້ຄູ່ຄ້າຈີນຟັງ (ອັດສຽງ 1 ນາທີ).'],
+  6: ['ໂທ ຫຼື ວິດີໂອຄອລ ກັບຄູ່ຄ້າຈີນ 10 ນາທີ ໂດຍບໍ່ໃຊ້ຕົວແປ — ກຽມ 3 ຄຳຖາມກ່ອນໂທໂດຍໃຊ້ {w}.',
+      'ອ່ານບົດຄວາມທຸລະກິດຈີນ 1 ບົດ (ເຊັ່ນ ກ່ຽວກັບ 光伏 ຫຼື 建材) ແລ້ວເລົ່າຄືນເປັນສຽງ 2 ນາທີ.',
+      'ຂຽນ (ພິມ) ຂໍ້ສະເໜີການຮ່ວມມືສັ້ນໆ 5 ປະໂຫຍກ ໃຫ້ CEO ຈີນ.',
+      'ເບິ່ງການສຳພາດ CEO ຈີນ 15 ນາທີ ແລ້ວຈົດສຳນວນທີ່ໃຊ້ໄດ້ 3 ສຳນວນ.']
+};
+const HW_COMMON = ['ກ່ອນນອນ: ປິດຕາ ແລ້ວນຶກຄຳ {w} ພ້ອມສຽງ ແລະ ຄວາມໝາຍ.',
+  'ເປີດ 🎧 ຟັງ ແລະ ຕອບ 1 ຮອບ ຕອນເດີນທາງ.',
+  'ຕັ້ງພາສາໂທລະສັບ ຫຼື ແອັບ 1 ແອັບເປັນພາສາຈີນ.',
+  'ເວົ້າກັບຕົວເອງເປັນພາສາຈີນ 2 ນາທີ ກ່ຽວກັບສິ່ງທີ່ເຫັນອ້ອມຂ້າງ ໂດຍໃຊ້ {w}.'];
+
+function hwTasks(l, n, words) {
+  const w3 = words.slice(0, 3).map(w => w.zh).join(', ');
+  const dl = (DIALOGUES[l] || []), biz = [...bizList().filter(s => s.l === l), ...bizList().filter(s => s.l < l).reverse()], out = [];
+  if (dl.length) { const d = (n - 1) % dl.length; out.push({ t: `🗣 Shadowing: ເປີດ “${dl[d].title}” ຟັງ 3 ຮອບ (ຮອບທຳອິດບໍ່ເບິ່ງຕົວໜັງສື) ແລ້ວເວົ້າຕາມທັນທີ ທີລະປະໂຫຍກ.`, href: `#/dialog/${l}/${d}` }); }
+  if (biz.length) { const b = biz[(n - 1) % biz.length]; out.push({ t: `💼 ຫຼິ້ນສະຖານະການ “${b.d.title}” ໃນໂໝດ ⌨️ ພິມ ຫຼື 🎤 ເວົ້າ.`, href: `#/biz/${b.l}/${b.i}` }); }
+  const L = HW_TASKS[l];
+  out.push({ t: L[(n - 1) % L.length].replace('{w}', w3) });
+  out.push({ t: HW_COMMON[(n - 1) % HW_COMMON.length].replace('{w}', w3) });
+  return out;
+}
+
+function hwIndex() {
+  const cur = maxUnlocked(), nx = hwNext(cur);
+  app.innerHTML = `<h1>📝 ການບ້ານ</h1>
+  <p class="muted">ທຸກບົດ: ຄຳສັບໃໝ່ຊຸດໜຶ່ງ ຝຶກຄົບທຸກທັກສະ — ຟັງ, ອ່ານ, ສ້າງປະໂຫຍກ, ພິມ, ເວົ້າ — ແລະ ວຽກນອກແອັບເພື່ອໃຊ້ຈິງ.
+    ທັງໝົດ <b>${hwTotal()}</b> ບົດ ຄົບທຸກຄຳ HSK 1–6. ໄດ້ 80% ຂຶ້ນໄປ = ສຳເລັດ ✅</p>
+  <a class="card exam-cta" href="#/hw/${cur}/${nx}"><div style="font-size:34px">📝</div><div style="flex:1"><h3 style="margin:0">ການບ້ານມື້ນີ້: HSK ${cur} · ບົດທີ ${nx}</h3>
+    <div class="small muted zh">${hwWords(cur, nx).map(w => esc(w.zh)).join(' · ')}</div></div><span class="btn primary">ເລີ່ມ</span></a>
+  <a class="card" href="#/fast" style="display:block;margin-top:10px">🚀 <b>ອ່ານກ່ອນ:</b> ເສັ້ນທາງໄວທີ່ສຸດເພື່ອເຂົ້າໃຈພາສາຈີນ →</a>
+  <div class="road" style="margin-top:12px">${LEVELS.map(l => {
+    const d = hwDays(l), c = hwCount(l), lock = !isUnlocked(l);
+    return `<a class="card step ${lock ? 'locked' : ''}" href="#/hw/${l}">${badge(l)}<div style="flex:1"><h3>${lock ? '🔒 ' : c === d ? '✅ ' : ''}HSK ${l} — ${d} ບົດ</h3>
+      <p class="muted small">${HW_SIZE[l]} ຄຳໃໝ່ຕໍ່ບົດ · ປະມານ ${hwMinutes(l)} ນາທີ (ລວມວຽກນອກແອັບ)</p>
+      <div class="bar"><i style="width:${pct(c, d)}%"></i></div><div class="muted small">ສຳເລັດ ${c}/${d}</div></div></a>`;
+  }).join('')}</div>`;
+}
+
+function hwLevel(l) {
+  l = +l; if (!DB[l]) return hwIndex();
+  if (!isUnlocked(l)) { app.innerHTML = `<a href="#/hw" class="muted small">← ການບ້ານ</a>${lockHTML(l)}`; return; }
+  const next = hwNext(l);
+  app.innerHTML = `<a href="#/hw" class="muted small">← ການບ້ານ</a>
+  <div class="row" style="margin-top:8px">${badge(l)}<div><h1 style="margin:0">ການບ້ານ HSK ${l}</h1><div class="muted">${hwDays(l)} ບົດ · ສຳເລັດ ${hwCount(l)} · ${HW_SIZE[l]} ຄຳໃໝ່ຕໍ່ບົດ</div></div></div>
+  <div class="grid g3" style="margin-top:14px">${Array.from({ length: hwDays(l) }, (_, k) => {
+    const n = k + 1, r = hwRes(l, n);
+    return `<a class="card hwc ${n === next ? 'next' : ''}" href="#/hw/${l}/${n}"><div class="row" style="justify-content:space-between"><b>ບົດທີ ${n}</b>
+      <span>${hwDone(l, n) ? '✅' : r ? '🟡 ' + Math.round(r.c / r.n * 100) + '%' : n === next ? '👉' : ''}</span></div>
+      <div class="zh small muted">${hwWords(l, n).slice(0, 5).map(w => esc(w.zh)).join(' ')}…</div></a>`;
+  }).join('')}</div>`;
+}
+
+const HW_LABEL = { mc: '', build: '🧩 ສ້າງປະໂຫຍກ', type: '⌨️ ພິມ', speak: '🎤 ເວົ້າ' };
+function hwDay(l, n) {
+  l = +l; n = +n;
+  if (!DB[l] || !isUnlocked(l) || !(n >= 1 && n <= hwDays(l))) return hwLevel(l);
+  const P = hwPlan(l, n), r = hwRes(l, n), tasks = hwTasks(l, n, P.words), key = hwKey(l, n);
+  const chk = (S.hwt || {})[key] || [];
+  const cnt = k => P.steps.filter(s => s.kind === k).length;
+  app.innerHTML = `<a href="#/hw/${l}" class="muted small">← ການບ້ານ HSK ${l}</a>
+  <div class="row" style="margin-top:8px">${badge(l)}<div><h1 style="margin:0">ບົດທີ ${n}/${hwDays(l)}</h1>
+    <div class="muted">${r ? `ຄະແນນດີທີ່ສຸດ ${r.c}/${r.n} ${hwDone(l, n) ? '✅' : ''}` : `ປະມານ ${hwMinutes(l)} ນາທີ`}</div></div></div>
+
+  <h2>1️⃣ ຟັງ ແລະ ຮູ້ຈັກຄຳໃໝ່ (${P.words.length} ຄຳ)</h2>
+  <p class="small muted">ກົດ 🔊 ຟັງແຕ່ລະຄຳ ແລ້ວເວົ້າຕາມດັງໆ 2 ເທື່ອ. ແຕະຕົວອັກສອນເພື່ອເບິ່ງຕົວຢ່າງປະໂຫຍກ.</p>
+  <div class="row"><button class="btn" data-playall>▶️ ຟັງທັງໝົດຕໍ່ກັນ</button></div>
+  <div class="vlist" style="margin-top:8px">${P.words.map(it => `<div class="vitem"><div style="min-width:0"><span class="zh seg" data-w="${esc(it.zh)}">${esc(it.zh)}</span> <span class="py">${esc(it.py)}</span>
+    <div class="lo">${esc(it.lo)}</div>${exampleLine(it.zh)}</div><div class="row" style="gap:6px">${sayBtns(it.zh)}</div></div>`).join('')}</div>
+
+  <h2>2️⃣ ແບບຝຶກຫັດ (${P.steps.length} ຂໍ້)</h2>
+  <p class="small">🎧📖 ຄຳສັບ ${cnt('mc') - P.sents.length} · 🧩 ສ້າງປະໂຫຍກ ${cnt('build')} · 🎧 ຟັງປະໂຫຍກ ${P.sents.length} · ⌨️ ພິມ ${cnt('type')} · 🎤 ເວົ້າ ${cnt('speak')}</p>
+  <a class="btn primary" href="#/hw/${l}/${n}/go">ເລີ່ມແບບຝຶກຫັດ →</a>
+
+  <h2>3️⃣ ວຽກນອກແອັບ — ໃຊ້ພາສາຈີນແທ້</h2>
+  <p class="small muted">ນີ້ແມ່ນສ່ວນທີ່ເຮັດໃຫ້ເກັ່ງໄວທີ່ສຸດ. ໝາຍ ✔ ເມື່ອເຮັດແລ້ວ.</p>
+  <div class="card">${tasks.map((t, k) => `<label class="hwt"><input type="checkbox" data-k="${k}" ${chk.includes(k) ? 'checked' : ''}><span>${esc(t.t)}${t.href ? ` <a href="${t.href}">ເປີດ →</a>` : ''}</span></label>`).join('')}</div>
+  ${n < hwDays(l) ? `<p style="margin-top:14px"><a href="#/hw/${l}/${n + 1}">ບົດທີ ${n + 1} →</a></p>` : ''}`;
+  $$('.hwt input').forEach(b => b.addEventListener('change', () => {
+    S.hwt = S.hwt || {};
+    S.hwt[key] = $$('.hwt input').filter(x => x.checked).map(x => +x.dataset.k);
+    save();
+  }));
+  const pa = $('[data-playall]');
+  pa.addEventListener('click', async () => {
+    pa.disabled = true;
+    for (const w of P.words) { if (!document.body.contains(pa)) break; await say(w.zh); await new Promise(r => setTimeout(r, 700)); }
+    pa.disabled = false;
+  });
+}
+
+function hwRun(l, n) {
+  l = +l; n = +n;
+  if (!DB[l] || !isUnlocked(l) || !(n >= 1 && n <= hwDays(l))) return hwLevel(l);
+  const P = hwPlan(l, n), steps = P.steps, back = `#/hw/${l}/${n}`;
+  let i = 0, score = 0; const wrong = [];
+  const show = () => {
+    if (i >= steps.length) return finish();
+    const st = steps[i], it = st.it;
+    app.innerHTML = `<div class="qwrap">
+      <div class="qtop"><a href="${back}" class="muted" aria-label="ອອກ">✕</a><div class="bar"><i style="width:${i / steps.length * 100}%"></i></div><span class="qtag">${i + 1}/${steps.length}</span></div>
+      <div class="qtag" style="margin-bottom:8px">📝 HSK ${l} · ບົດທີ ${n} · ${st.kind === 'mc' ? QT[st.t].ic + ' ' + QT[st.t].name : HW_LABEL[st.kind]}</div><div id="qbox"></div></div>`;
+    const box = $('#qbox'), go = () => { i++; show(); };
+    const tally = ok => { if (BYID[it.id]) record(it.id, ok); if (ok) score++; else wrong.push(it); };
+    if (st.kind === 'speak') return renderSpeak(box, it, ok => { tally(ok); go(); });
+    if (st.kind === 'build') {
+      const pt = PATTERNS[it.lvl] && PATTERNS[it.lvl][it.pat];
+      return renderBuild(box, it, { hint: pt && pt.title, onDone: (ok, fb) => { tally(ok); say(it.zh); nextFeedback(fb, ok, it, go); } });
+    }
+    if (st.kind === 'type') {
+      renderType(box, it, { ask: 'ພິມເປັນພາສາຈີນ (pinyin → ເລືອກຕົວອັກສອນ)', prompt: `<div class="lo-big">${esc(it.lo)}</div>` + playBig(it.zh),
+        onDone: (ok, fb) => { tally(ok); say(it.zh); nextFeedback(fb, ok, it, go); } });
+      return say(it.zh);
+    }
+    renderMC(box, it, st.t, { onDone: (ok, fb) => { tally(ok); if (!['listen', 'listenzh', 'tone'].includes(st.t)) say(it.zh); nextFeedback(fb, ok, it, go); } });
+  };
+  const finish = () => {
+    S.hw = S.hw || {};
+    const prev = S.hw[hwKey(l, n)];
+    if (!prev || score / steps.length >= prev.c / prev.n) S.hw[hwKey(l, n)] = { c: score, n: steps.length, t: Date.now() };
+    S.xp += 20; save();
+    const p = Math.round(score / steps.length * 100), ok = p >= 80, nextN = n < hwDays(l) ? n + 1 : null;
+    app.innerHTML = `<div class="qwrap"><div class="card result"><div style="font-size:48px">${ok ? '🏆' : '💪'}</div><div class="lvl">${score}/${steps.length}</div>
+      <p>${ok ? 'ສຳເລັດແບບຝຶກຫັດ! ✅ ຢ່າລືມວຽກນອກແອັບ.' : 'ຕ້ອງໄດ້ 80% ຈຶ່ງສຳເລັດ — ຟັງຄຳສັບອີກຄັ້ງ ແລ້ວລອງໃໝ່.'}</p>
+      <div class="row" style="justify-content:center">${ok && nextN ? `<a class="btn primary" href="#/hw/${l}/${nextN}">ບົດທີ ${nextN} →</a>` : `<button class="btn primary" data-again>🔁 ເຮັດອີກຄັ້ງ</button>`}
+        <a class="btn" href="${back}">ວຽກນອກແອັບ</a></div></div>
+      ${wrong.length ? `<h2>ຕ້ອງທົບທວນ</h2>${wrong.map(revealHTML).join('')}` : ''}</div>`;
+    const a = $('[data-again]'); if (a) a.addEventListener('click', () => hwRun(l, n));
+  };
+  show();
+}
+
+/* ----- the fastest route to understanding Chinese ----- */
+function fastRoute() {
+  const cur = maxUnlocked(), nx = hwNext(cur);
+  const step = (n, t, body, href, cta) => `<div class="card fstep"><div class="fnum">${n}</div><div style="flex:1"><h3 style="margin:0 0 4px">${t}</h3><div class="small">${body}</div>${href ? `<a class="btn" style="margin-top:8px" href="${href}">${cta} →</a>` : ''}</div></div>`;
+  app.innerHTML = `<h1>🚀 ເສັ້ນທາງໄວທີ່ສຸດ ເພື່ອເຂົ້າໃຈພາສາຈີນ</h1>
+  <p class="muted">ເປົ້າໝາຍ: ຟັງຄົນຈີນເຂົ້າໃຈ, ຕອບໄດ້, ແລະ ສົ່ງຂໍ້ຄວາມໄດ້ — ສຳລັບທຸລະກິດ ແລະ ຊີວິດປະຈຳວັນ. ບໍ່ຕ້ອງຂຽນດ້ວຍມື.</p>
+
+  <div class="card" style="border-color:var(--gold)"><h3 style="margin-top:0">🇱🇦 ຄົນລາວໄດ້ປຽບ</h3><div class="small">
+    ພາສາລາວມີວັນນະຍຸດຄືກັບພາສາຈີນ, ແລະ ລຳດັບຄຳພື້ນຖານຄືກັນ: <span class="zh">我 吃 饭</span> = ຂ້ອຍ ກິນ ເຂົ້າ.
+    ຄວາມແຕກຕ່າງຫຼັກມີພຽງບໍ່ເທົ່າໃດຢ່າງ: ຄຳຂະຫຍາຍຢູ່<b>ກ່ອນ</b>ຄຳນາມ (<span class="zh">红色的车</span> = ລົດສີແດງ), ແລະ ເວລາ/ສະຖານທີ່ຢູ່<b>ກ່ອນ</b>ຄຳກິລິຍາ (<span class="zh">我明天在万象开会</span>).
+    ຮຽນກົດເຫຼົ່ານີ້ຄັ້ງດຽວ ແລ້ວປະໂຫຍກສ່ວນໃຫຍ່ຈະເຂົ້າໃຈງ່າຍ.</div></div>
+
+  <h2>7 ຂັ້ນຕອນ</h2>
+  ${step(1, '🔤 ສຽງກ່ອນທຸກຢ່າງ (ອາທິດທີ 1–2)', 'Pinyin + 4 ວັນນະຍຸດ. ຖ້າສຽງຜິດ ຄົນຈີນຈະບໍ່ເຂົ້າໃຈ ແລະ ທ່ານກໍ່ຈະຟັງບໍ່ອອກ. ຝຶກ 15 ນາທີ/ມື້ ຈົນແຍກວັນນະຍຸດໄດ້ 90%.', '#/pinyin', 'ຝຶກອອກສຽງ')}
+  ${step(2, '🎯 ຄຳທີ່ໃຊ້ຫຼາຍທີ່ສຸດກ່ອນ', 'ປະມານ 1.000 ຄຳທຳອິດ ກວມເອົາຄຳສ່ວນໃຫຍ່ທີ່ໄດ້ຍິນໃນການສົນທະນາປະຈຳວັນ. HSK 1–3 (600 ຄຳ) + ຄຳທຸລະກິດຂອງທ່ານ ພໍທີ່ຈະເລີ່ມລົມກັບຜູ້ສະໜອງໄດ້. ການບ້ານມື້ລະບົດ ພາທ່ານຜ່ານທຸກຄຳຕາມລຳດັບ.', `#/hw/${cur}/${nx}`, 'ການບ້ານມື້ນີ້')}
+  ${step(3, '🧩 ຮຽນເປັນປະໂຫຍກ ບໍ່ແມ່ນຄຳດ່ຽວ', 'ຈື່ “ກ້ອນຄຳ” ທີ່ໃຊ້ໄດ້ທັນທີ: <span class="zh">多少钱一瓦？ 可以便宜一点儿吗？ 我确认一下。</span> ສະໝອງຈື່ປະໂຫຍກໄດ້ດີກວ່າລາຍການຄຳສັບ. ແຕະຄຳໃດກໍ່ໄດ້ ເພື່ອເບິ່ງຕົວຢ່າງປະໂຫຍກ.', '#/grammar', 'ວິທີສ້າງປະໂຫຍກ')}
+  ${step(4, '🎧 ຟັງຫຼາຍໆ ສິ່ງທີ່ເກືອບເຂົ້າໃຈ', 'ນີ້ແມ່ນກະແຈສຳຄັນທີ່ສຸດ. ຟັງບົດດຽວຊ້ຳ 5–10 ເທື່ອ: ① ຟັງບໍ່ເບິ່ງ ② ເບິ່ງຕົວໜັງສື + ແຕະຄຳທີ່ບໍ່ຮູ້ ③ ຟັງອີກບໍ່ເບິ່ງ ④ ກົດ ⚡ ຟັງຄວາມໄວຄົນຈີນແທ້. ຢ່າແປໃນຫົວ — ນຶກເຖິງພາບ.', `#/listen/${cur}`, 'ຟັງ ແລະ ຕອບ')}
+  ${step(5, '🗣 Shadowing — ເວົ້າຕາມທັນທີ', 'ຫຼິ້ນສຽງ ແລ້ວເວົ້າຕາມພ້ອມກັນ (ຊ້າກວ່າ ½ ວິນາທີ) ຄືກັບສຽງສະທ້ອນ. ຝຶກປາກ, ວັນນະຍຸດ ແລະ ຫູ ພ້ອມກັນ. 10 ນາທີ/ມື້ ດີກວ່າ 1 ຊົ່ວໂມງ/ອາທິດ.', `#/dialogues/${cur}`, 'ບົດສົນທະນາ')}
+  ${step(6, '⌨️ ພິມ ແທນການຂຽນ', 'ຄົນຈີນເອງກໍ່ພິມ pinyin ແລ້ວເລືອກຕົວອັກສອນ. ທ່ານພຽງແຕ່ຕ້ອງ<b>ຈື່ໜ້າຕາ</b>ຕົວອັກສອນໄດ້ — ບໍ່ຕ້ອງຂຽນ. ປະຢັດເວລາຫຼາຍເດືອນ.', '#/type', 'ຝຶກພິມ')}
+  ${step(7, '💼 ໃຊ້ຈິງແຕ່ເນີ້ນໆ', 'ຕັ້ງແຕ່ອາທິດທີ 3: ສົ່ງ WeChat ສັ້ນໆຫາຜູ້ສະໜອງ (好的、收到、在吗？). ຝຶກສະຖານະການທຸລະກິດກ່ອນລົມແທ້. ຜິດກໍ່ບໍ່ເປັນຫຍັງ — ຄົນຈີນດີໃຈທີ່ທ່ານພະຍາຍາມ.', '#/biz', 'ສະຖານະການທຸລະກິດ')}
+
+  <h2>⏱ ແຜນປະຈຳວັນ</h2>
+  <div class="grid g2">
+    <div class="card"><h3 style="margin-top:0">⚡ 30 ນາທີ (ຂັ້ນຕ່ຳ)</h3><div class="small">
+      5′ 📅 ທົບທວນ (ສິ່ງທີ່ຈະລືມ)<br>15′ 📝 ການບ້ານ 1 ບົດ<br>10′ 🎧 ຟັງ ແລະ Shadowing</div></div>
+    <div class="card" style="border-color:var(--red)"><h3 style="margin-top:0">🚀 60 ນາທີ (ແນະນຳ)</h3><div class="small">
+      10′ 📅 ທົບທວນ<br>20′ 📝 ການບ້ານ 1 ບົດ<br>15′ 🎧 ຟັງ + Shadowing<br>10′ 💼 ສະຖານະການທຸລະກິດ 1 ບົດ<br>5′ 💬 ສົ່ງຂໍ້ຄວາມຈີນແທ້ 1 ຂໍ້ຄວາມ</div></div>
+  </div>
+  <p class="small muted">ເຮັດທຸກມື້ສຳຄັນກວ່າເຮັດດົນ. ຟັງເພີ່ມຕອນຂັບລົດ ຫຼື ລໍຖ້າ — ທຸກນາທີນັບ.</p>
+
+  <h2>🗺 ຄາດໝາຍ (ຖ້າຮຽນ ~1 ຊົ່ວໂມງ/ມື້)</h2>
+  <div class="card"><div class="small">
+    <b>ເດືອນ 1–2:</b> ສຽງ + HSK 1–2 · ທັກທາຍ, ຕອບ WeChat ສັ້ນໆ, ຕົວເລກ ແລະ ລາຄາ.<br>
+    <b>ເດືອນ 3–6:</b> HSK 3 · ຖາມລາຄາ, ຂໍຕົວຢ່າງ, ນັດພົບ ແລະ ແນະນຳບໍລິສັດເອງ.<br>
+    <b>ເດືອນ 6–12:</b> HSK 4 · ຕໍ່ລາຄາ, ເລື່ອງຈ່າຍເງິນ ແລະ ຂົນສົ່ງ ໂດຍບໍ່ຕ້ອງໃຊ້ແອັບແປສ່ວນໃຫຍ່.<br>
+    <b>ປີທີ 2:</b> HSK 5–6 · ງານລ້ຽງ, ລົມຫຼິ້ນ, ສະເໜີແນວຄິດກັບ CEO.<br>
+    <span class="muted">ນີ້ແມ່ນການປະມານ — ແຕ່ລະຄົນຕ່າງກັນ. ການຟັງ ແລະ ເວົ້າກັບຄົນຈີນແທ້ ເຮັດໃຫ້ໄວຂຶ້ນຫຼາຍ.</span></div></div>
+
+  <h2>🚫 ສິ່ງທີ່ເຮັດໃຫ້ຊ້າ</h2>
+  <div class="card"><div class="small">
+    ✗ ຝຶກຂຽນຕົວອັກສອນດ້ວຍມື (ບໍ່ຈຳເປັນສຳລັບເປົ້າໝາຍຂອງທ່ານ)<br>
+    ✗ ທ່ອງລາຍການຄຳສັບ ໂດຍບໍ່ຟັງສຽງ<br>
+    ✗ ອ່ານ pinyin ຕະຫຼອດ — ປິດປຸ່ມ 拼 ເມື່ອຈື່ຕົວອັກສອນໄດ້ແລ້ວ<br>
+    ✗ ລໍຖ້າໃຫ້ “ເກັ່ງກ່ອນ” ຈຶ່ງເລີ່ມເວົ້າ<br>
+    ✗ ຮຽນໜັກ 1 ມື້ ແລ້ວຢຸດ 1 ອາທິດ</div></div>
+
+  <div class="row" style="margin-top:16px">${S.placement ? '' : '<a class="btn" href="#/test">🎯 ທົດສອບລະດັບກ່ອນ</a>'}<a class="btn primary" href="#/hw/${cur}/${nx}">📝 ເລີ່ມການບ້ານມື້ນີ້</a></div>`;
+}
+
+const routes = { '': home, fast: fastRoute,
+  hw: (l, n, go) => (l === undefined || l === '' ? hwIndex() : n === undefined || n === '' ? hwLevel(l) : go === 'go' ? hwRun(l, n) : hwDay(l, n)), test: placement, levels,
   biz: (l, i) => (l === undefined || l === '' ? bizIndex() : bizPlay(l, i)),
   type: l => (l === undefined || l === '' ? typeGuide() : typeRun(l)),
   listen: l => listenRun(l === undefined || l === '' ? maxUnlocked() : l), grammar: (i) => (i === undefined || i === '' ? grammarIndex() : grammarLesson(i)), level, quiz, cards, patterns, build, dialogues, dialog, exam, pinyin, review, settings, privacy, report };
@@ -1770,7 +2019,7 @@ function router() {
   window.scrollTo(0, 0);
   $$('nav a').forEach(a => {
     const h = a.getAttribute('href').replace('#/', '');
-    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar') || (h === 'biz' && ['biz', 'type'].includes(r)));
+    a.classList.toggle('active', h === r || (h === 'levels' && ['level', 'quiz', 'cards', 'patterns', 'build', 'dialogues', 'dialog', 'exam'].includes(r)) || (h === 'grammar' && r === 'grammar') || (h === 'biz' && ['biz', 'type'].includes(r)) || (h === 'hw' && r === 'fast'));
   });
 }
 addEventListener('hashchange', router);

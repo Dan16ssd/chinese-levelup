@@ -6,6 +6,9 @@ It focuses on real-world **listening, speaking and reading** (no handwriting pra
 Live: https://dan16ssd.github.io/chinese-levelup/
 
 ## Features
+- 📝 **Homework for every HSK level**: 332 daily sessions covering every HSK 1–6 word (8–20 new words each), each with listening/reading/tone questions, sentence building, sentence listening, typing and speaking, plus real-world tasks (shadowing, WeChat messages, business scenarios)
+- 🚀 **Fastest route guide**: 7 steps, 30/60-minute daily plans and a realistic timeline, linked to the right practice
+- ☀️ **Your trade**: 11 scenarios for importing solar panels and building materials from Guangzhou/Foshan (price per watt, inverters & batteries, tiles, steel, Canton Fair, certificates, rail freight to Vientiane, damage claims, exclusive distributorship)
 - 💼 **Business track**: 15 real scenarios (suppliers: first contact, MOQ & price, samples, payment terms, quality claims, logistics via the Laos–China railway; meetings; business dinners & toasting; pitching to a CEO; WeChat texting). You play B and answer by typing, choosing or speaking; Lao culture tips
 - 👆 **Tap any Chinese word** for pinyin, Lao meaning, audio, its characters and example sentences; **拼** toggle shows pinyin above characters (with real tone changes)
 - ⌨️ **Pinyin keyboard trainer** that works like WeChat/phone input (type pinyin → pick the right characters among homophones; also accepts a real Chinese keyboard) + install guide for Android/iPhone/Windows/Mac

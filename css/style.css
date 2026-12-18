@@ -284,3 +284,13 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px;font-size:.95e
 .tapshow{margin-top:4px}
 .yt{margin-top:12px;border-color:var(--green)}
 .dlg.hidezh .dl.show .bub .zh,.dlg.hidezh .dl.show .bub .py{filter:none}
+
+/* homework & fastest route */
+.hwc { display: block; padding: 12px; }
+.hwc.next { border-color: var(--red); box-shadow: 0 0 0 2px rgba(200, 16, 46, .15); }
+.hwt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line, #eee); cursor: pointer; }
+.hwt:last-child { border-bottom: 0; }
+.hwt input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--red); }
+.hwt input:checked + span { opacity: .55; text-decoration: line-through; }
+.fstep { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; }
+.fnum { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 700; display: grid; place-items: center; }

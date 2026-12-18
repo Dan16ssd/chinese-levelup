@@ -97,7 +97,7 @@ test('sentence-making course: every frame sentence renders, has audio, Lao and c
 test('business track: every category, typeable learner lines, both voices recorded', () => {
   const B = window.BUSINESS, P = window.PHRASES;
   const all = Object.values(B).flat();
-  ['daily', 'meet', 'supplier', 'dinner', 'ceo'].forEach(c => assert.ok(all.some(d => d.cat === c), 'no scenario for ' + c));
+  ['mytrade', 'daily', 'meet', 'supplier', 'dinner', 'ceo'].forEach(c => assert.ok(all.some(d => d.cat === c), 'no scenario for ' + c));
   const main = new Set(fs.readFileSync(path.join(ROOT, 'audio/texts.tsv'), 'utf8').trim().split('\n').map(r => r.split('\t')[1]));
   const male = new Set(fs.readFileSync(path.join(ROOT, 'audio/m/texts.tsv'), 'utf8').trim().split('\n').map(r => r.split('\t')[1]));
   all.forEach(d => {
